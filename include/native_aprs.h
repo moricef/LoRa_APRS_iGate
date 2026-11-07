@@ -26,6 +26,7 @@ namespace NATIVE_APRS {
         bool native = false;
         std::string packet;
         std::vector<RxtTuple> tuples;
+        std::vector<uint8_t> lacfFrame;   // received LACF frame, copied when relayed
     };
 
     // Index of each tuple in usedPathNodes(), or -1 for an unused/alias entry.

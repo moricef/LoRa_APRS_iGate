@@ -23,6 +23,7 @@
 #include "aprs_json_utils.h"
 #include "ota_utils.h"
 #include "web_utils.h"
+#include "lacf_test.h"
 #include "map_utils.h"
 #include "display.h"
 #include "utils.h"
@@ -422,7 +423,7 @@ namespace WEB_Utils {
         Config.loramodule.txSignalBandwidth = getParamIntSafe("lora.txSignalBandwidth", Config.loramodule.txSignalBandwidth);
         Config.loramodule.power             = getParamIntSafe("lora.power", Config.loramodule.power);
         Config.loramodule.txFormat          = getParamIntSafe("lora.txFormat", Config.loramodule.txFormat);
-        if (Config.loramodule.txFormat < 0 || Config.loramodule.txFormat > 2) Config.loramodule.txFormat = 0;
+        if (Config.loramodule.txFormat < 0 || Config.loramodule.txFormat > 3) Config.loramodule.txFormat = 0;
         if (Config.loramodule.txActive)
             Config.loramodule.cadActive     = request->hasParam("lora.cadActive", true);
 
@@ -641,6 +642,9 @@ namespace WEB_Utils {
 
             OTA_Utils::setup(&server); // Include OTA Updater for WebServer
 
+#ifdef LACF_RF_TEST
+            LACF_Test::setupRoutes(&server);
+#endif
             server.onNotFound(handleNotFound);
 
             server.begin();

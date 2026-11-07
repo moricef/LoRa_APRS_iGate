@@ -1,5 +1,17 @@
 # Web Flasher du fork
 
+## Essais expérimentaux LACF
+
+- 3 novembre 2026 — LACF 2.0.0 :
+  [Français](tests/2026-11-03/LACF_V2_RF_20261103_fr.md)
+  · [PDF](tests/2026-11-03/LACF_V2_RF_20261103_fr.pdf)
+  · [English](tests/2026-11-03/LACF_V2_RF_20261103_en.md)
+  · [PDF](tests/2026-11-03/LACF_V2_RF_20261103_en.pdf).
+
+Ces comptes rendus décrivent des builds de laboratoire ; ils ne remplacent
+pas la spécification du format et ne correspondent pas aux firmwares
+publiés par le flasher ci-dessous.
+
 Le flasher publie trois variants de la branche `rxt` :
 
 - `ttgo-lora32-v21_SD` (ESP32) ;

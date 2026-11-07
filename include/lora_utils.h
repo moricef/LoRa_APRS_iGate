@@ -74,6 +74,9 @@ namespace LoRa_Utils {
     void    changeFreqRx();
     void    wakeRadio();
     void    sleepRadio();
+#ifdef LACF_RF_TEST
+    void    transmitRawForTest(const uint8_t* data, size_t size);
+#endif
 
 }
 
