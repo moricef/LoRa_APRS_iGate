@@ -259,11 +259,9 @@ void loop() {
                 APRS_IS_Utils::processLoRaPacket(packet); // Send received packet to APRSIS
             }
 
-            if (Config.digi.mode == 1 || Config.digi.mode == 2 || Config.digi.mode == 3 || backupDigiMode) { // If Digi enabled
-                // Also called with TX off, so that ?TX=ON addressed to this
-                // station is still read; the digi itself does not relay then.
-                DIGI_Utils::processLoRaPacket(packet); // Send received packet to Digi
-            }
+            // Local queries/commands must work without APRS-IS or a digi role.
+            // The consumer checks the digi and TX settings before any relay.
+            DIGI_Utils::processLoRaPacket(packet);
 
             // Decode the RXT hop chain once per received packet, shared by
             // both TNC output paths below. Cheap regardless of whether

@@ -24,10 +24,11 @@ String sixthLine;
 String seventhLine;
 
 namespace STATION_Utils {
+int forwarded = 0;
 bool isIn25SegHashBuffer(const String&, const String&) { return false; }
 void updateLastHeard(const String&) {}
 bool claimPacketDestination(const String&, const String&, uint8_t, const String&) { return true; }
-void addToOutputPacketBuffer(const String&, bool, bool) {}
+void addToOutputPacketBuffer(const String&, bool, bool) { ++forwarded; }
 }
 
 APRSPacket lastAprsPacket;
@@ -38,7 +39,9 @@ String checkForStartingBytes(const String& packet) { return packet; }
 
 namespace APRS_IS_Utils {
 String lastResponder;
+int localMessages = 0;
 bool processReceivedLoRaMessage(const String&, const String&, bool, const String& responder) {
+    ++localMessages;
     lastResponder = responder;
     return true;
 }
@@ -120,6 +123,29 @@ void checkResponder(const char* label, const char* tactical, const char* packet,
 }
 
 int main() {
+    Config.callsign = "F4MLV-15";
+    Config.digi.mode = 0;
+    for (const char* tactical : {"", "GENATX"}) {
+        Config.tacticalCallsign = tactical;
+        const String recipient = *tactical ? tactical : "F4MLV-15";
+        String address = recipient;
+        while (address.length() < 9) address += ' ';
+        for (bool tx : {false, true}) {
+            Config.loramodule.txActive = tx;
+            const int before = APRS_IS_Utils::localMessages;
+            DIGI_Utils::processLoRaPacket(String("F4MLV-9>APLRG1::") + address + ":?APRSV{Q1");
+            const bool ok = APRS_IS_Utils::localMessages == before + 1 &&
+                APRS_IS_Utils::lastResponder == recipient && STATION_Utils::forwarded == 0;
+            std::printf("%s  local command with digi off, TX=%d, recipient=%s\n",
+                        ok ? "PASS" : "FAIL", tx, recipient.c_str());
+            if (ok) ++passed; else ++failed;
+        }
+        Config.loramodule.txActive = true;
+        DIGI_Utils::processLoRaPacket("F4MLV-9>APLRG1,WIDE1-1:>not a local message");
+        const bool ok = STATION_Utils::forwarded == 0;
+        std::printf("%s  digi off must not forward traffic\n", ok ? "PASS" : "FAIL");
+        if (ok) ++passed; else ++failed;
+    }
     checkResponder("message to tactical answered as tactical", "F4MLV-1",
                    "F4MLV-9>APLRG1::F4MLV-1  :?APRSV{I2", "F4MLV-1");
     checkResponder("message to callsign without tactical answered as callsign", "",

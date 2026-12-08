@@ -22,11 +22,11 @@
 #include "query_utils.h"
 #include "lora_utils.h"
 #include "remote_auth.h"
+#include "firmware_build.h"
 
 
 extern Configuration                    Config;
 extern std::vector<LastHeardStation>    lastHeardStations;
-extern String                           versionDate;
 extern int                              rssi;
 extern float                            snr;
 extern int                              freqOffset;
@@ -96,7 +96,7 @@ namespace QUERY_Utils {
             answer.concat("CA2RXU_LoRa_iGate v");
             answer.concat(versionNumber);
             answer.concat(" ");
-            answer.concat(versionDate);
+            answer.concat(FIRMWARE_BUILD_UTC);
         } else if (queryQuestion == "?APRSP") {
             answer.concat("iGate QTH: ");
             answer.concat(String(Config.beacon.latitude,2));

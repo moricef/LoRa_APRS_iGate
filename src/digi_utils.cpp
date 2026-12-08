@@ -359,8 +359,10 @@ namespace DIGI_Utils {
         if (Sender == stationCallsign) { TELEMETRY_Utils::incDrop(); return; }          // Avoid listening to self packets
         if (!thirdPartyPacket && Config.tacticalCallsign == "" && !Utils::callsignIsValid(Sender)) { TELEMETRY_Utils::incDrop(); return; }  // No thirdParty + no tactical + invalid callsign
 
+        const bool digiEnabled = Config.digi.mode == 1 || Config.digi.mode == 2 ||
+                                 Config.digi.mode == 3 || backupDigiMode;
         STATION_Utils::updateLastHeard(Sender);
-        Utils::updateLoRaPacketDisplayInfo(lastAprsPacket, 1);               // Digi
+        if (digiEnabled) Utils::updateLoRaPacketDisplayInfo(lastAprsPacket, 1);
         bool queryMessage                   = false;
         int doubleColonIndex                = temp.indexOf("::");
         if (doubleColonIndex > 10) {                // it's a message
@@ -373,6 +375,7 @@ namespace DIGI_Utils {
             }
         }
         if (queryMessage) { TELEMETRY_Utils::incDrop(); return; }                  // answer should not be repeated.
+        if (!digiEnabled) return;
         if (!Config.loramodule.txActive) return;    // TX off: commands are still read above, nothing is relayed
 
         String loraPacket = generateDigipeatedPacket(packet, thirdPartyPacket);

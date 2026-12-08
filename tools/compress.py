@@ -57,6 +57,14 @@ label = re.search(r'RFOTA_LABEL=\\?"([^"\\]+)', build_flags)
 if label and not versionNumber.endswith("-" + label.group(1)):
   versionNumber = versionNumber + "-" + label.group(1)
 
+# One build timestamp for both the embedded page and radio version queries.
+current_date = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S') + " UTC"
+generated_dir = os.path.join(env.subst("$BUILD_DIR"), "generated")
+os.makedirs(generated_dir, exist_ok=True)
+env.Append(CPPPATH=[generated_dir])
+with open(os.path.join(generated_dir, "firmware_build.h"), "w", encoding="ascii") as header:
+  header.write('#pragma once\n#define FIRMWARE_BUILD_UTC "' + current_date + '"\n')
+
 for src in files:
   out = src + ".gz"
 
@@ -66,7 +74,6 @@ for src in files:
 
   if src == 'data_embed/index.html':
     env_vars = "Board / Environment: " + env["BOARD"]
-    current_date = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S') + " UTC"
     build_info = (
       f'Firmware: {versionNumber}<br>'
       f'Version date: {versionDate}<br>'
