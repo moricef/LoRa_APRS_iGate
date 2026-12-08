@@ -15,7 +15,7 @@ documents déplacés contiennent un lien vers leur nouvel emplacement.
 | Routage retour des messages | [Français](REVERSE_MESSAGE_ROUTING_fr.md) · [English](REVERSE_MESSAGE_ROUTING.md) | Fonctionnement et limites du chemin retour appris |
 | Doublons APRS-IS et aprs.fi | [Note de référence](APRS_IS_DUPLICATE_HANDLING_fr.md) | Règles à relire avant toute analyse de doublons |
 | Référence APRS-IS | [Markdown](APRS_IS_REFERENCE.md) · [PDF](APRS_IS_REFERENCE.pdf) | Référence complémentaire |
-| Authentification distante | [Français](REMOTE_CONTROL_AUTH_DRAFT_FR.md) · [English](REMOTE_CONTROL_AUTH_DRAFT.md) | Protocole et commandes RXT signées (`RXT=ON/OFF/?`), sauvegarde explicite ; guide opérateur Graywolf distinct |
+| Authentification distante | [Français](REMOTE_CONTROL_AUTH_DRAFT_FR.md) · [English](REMOTE_CONTROL_AUTH_DRAFT.md) | Protocole, commandes RXT signées, sauvegarde ; correction OTA du 8 décembre : commandes sans digi et date de build par radio ; guide opérateur Graywolf distinct |
 | Interface utilisateur OTA | [PDF français](LORA_OTA_OPERATOR_fr.pdf) · [English PDF](LORA_OTA_OPERATOR.pdf) · Sources : [FR](LORA_OTA_OPERATOR_fr.md) / [EN](LORA_OTA_OPERATOR.md) | Prototype graphique : stations enregistrées, choix du firmware, progression ; tests simulés uniquement |
 | Flasher une cible par LoRa | [PDF français](LORA_OTA_GUIDE_fr.pdf) · [English PDF](LORA_OTA_GUIDE.pdf) · Sources : [FR](LORA_OTA_GUIDE_fr.md) / [EN](LORA_OTA_GUIDE.md) | Firmware iGate OTA unifié configurable comme contrôleur, relais ou cible ; transfert complet direct ou relayé, vérification et reprise |
 

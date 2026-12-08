@@ -183,3 +183,17 @@ existante s’applique aussi aux commandes RXT.
 
 La variante expérimentale OTA accepte en plus les commandes de profil
 [documentées ici](proposals/LORA_OTA_BENCH_fr.md#commandes-aprs-authentifiées--premier-essai-radio).
+
+## Diagnostic local et rôle digi — correction du 8 décembre 2026
+
+Dans la branche OTA, les messages RF locaux sont traités même si le digi
+et APRS-IS sont désactivés. L'authentification, les restrictions de gestion
+et la protection contre les doubles exécutions restent inchangées. Ce
+traitement n'autorise aucun relayage quand le digi est désactivé ; TX off
+empêche toujours les émissions jusqu'à l'exécution d'un TX on autorisé.
+
+`?APRSV` renvoie désormais la date et l'heure UTC du build, identiques au
+champ **Build date** de la WebUI, à la place de l'ancienne date de version
+fixe. Cette correction nécessite un nouveau firmware ; elle ne permet pas
+de dater rétroactivement les anciens builds OTA2.3. Tests hôte et compilation
+ne remplacent pas un essai radio de ce nouveau build.

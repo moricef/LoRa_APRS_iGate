@@ -177,3 +177,16 @@ RF-only restriction also applies to RXT commands.
 
 The experimental OTA variant also accepts the profile commands
 [documented here](proposals/LORA_OTA_BENCH_fr.md#commandes-aprs-authentifiées--premier-essai-radio).
+
+## Local diagnostics and digi role - 8 December 2026 correction
+
+On the OTA branch, local RF messages are processed even with digipeating
+and APRS-IS disabled. Authentication, management restrictions and duplicate
+execution protection are unchanged. This processing does not authorize
+relaying when the digi is disabled; TX off still prevents transmissions
+until an authorized TX on is executed.
+
+`?APRSV` now returns the UTC build date and time, identical to **Build date**
+in the WebUI, instead of the old fixed version date. This requires new
+firmware and cannot retrospectively identify older OTA2.3 builds. Host tests
+and compilation do not replace a radio test of this new build.
