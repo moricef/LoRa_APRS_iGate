@@ -64,6 +64,21 @@ int main() {
     check("unconsumed regional alias excluded",
           "F4MLV-MC>APLRG1,F4MLV-2*,ARIEG2-1:>test",
           true, "F4MLV-2");
+    check("exhausted WIDE2 alias excluded",
+          "N7UV-4>APLRT1,SOMTNP*,WIDE2*:>test",
+          true, "SOMTNP");
+    check("relayed by aliases only teaches no route",
+          "N7UV-4>APLRT1,WIDE1*,WIDE2*:>test",
+          false, "");
+    check("consumed alias alone teaches no route",
+          "N7UV-4>APLRT1,WIDE1*,WIDE2-1:>test",
+          false, "");
+    check("exhausted regional alias excluded",
+          "F4MLV-MC>APLRG1,F4MLV-2*,ARIEG2*:>test",
+          true, "F4MLV-2");
+    check("callsign starting with an alias kept",
+          "N7UV-4>APLRT1,WIDEN1*:>test",
+          true, "WIDEN1");
     check("own iGate identity excluded",
           "N7UV-4>APLRT1,N7UV-6,N7UV-44*:>test",
           true, "N7UV-6");

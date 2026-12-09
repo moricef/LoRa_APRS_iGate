@@ -39,10 +39,13 @@ bool isAlias(const std::string& token, const std::vector<std::string>& aliases) 
     for (std::string alias : aliases) {
         alias = upper(alias);
         if (alias.empty() || candidate.rfind(alias, 0) != 0) continue;
+        if (candidate.size() == alias.size()) return true;
+        // An exhausted WIDEn-N is shown as WIDEn (SSID 0 omitted).
         const size_t dash = candidate.find('-', alias.size() + 1);
-        if (dash == std::string::npos) continue;
-        if (isDecimal(candidate.substr(alias.size(), dash - alias.size())) &&
-            isDecimal(candidate.substr(dash + 1))) return true;
+        const std::string hops = candidate.substr(alias.size(),
+            dash == std::string::npos ? std::string::npos : dash - alias.size());
+        if (isDecimal(hops) &&
+            (dash == std::string::npos || isDecimal(candidate.substr(dash + 1)))) return true;
     }
     return candidate == "RELAY" || candidate == "TRACE";
 }
@@ -90,17 +93,26 @@ Result derive(const std::string& packet, const std::string& ownCallsign,
     const std::string own = upper(ownCallsign);
     const std::string ownDigi = upper(ownDigiCallsign);
     std::vector<std::string> usedRelays;
+    bool aliasConsumed = false;
     for (size_t i = 1; i <= lastUsed; ++i) {
         std::string token = fields[i];
         if (!token.empty() && token.back() == '*') token.pop_back();
         if (!validRelay(token)) return {};
         if (upper(token) == own || (!ownDigi.empty() && upper(token) == ownDigi) ||
-            isInternetOnly(token) || isAlias(token, regionalAliases)) continue;
+            isInternetOnly(token)) continue;
+        if (isAlias(token, regionalAliases)) {
+            aliasConsumed = true;
+            continue;
+        }
         for (const std::string& existing : usedRelays) {
             if (upper(existing) == upper(token)) return {};
         }
         usedRelays.push_back(token);
     }
+
+    // Relayed, but only by aliases: the digis are unknown, so this copy
+    // must neither teach DIRECT nor replace a known route.
+    if (aliasConsumed && usedRelays.empty()) return {};
 
     for (auto it = usedRelays.rbegin(); it != usedRelays.rend(); ++it) {
         if (!result.path.empty()) result.path += ',';
