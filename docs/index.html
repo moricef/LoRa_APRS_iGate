@@ -75,7 +75,7 @@
 
     <div class="board">
       <h3>TTGO LoRa32 v2.1 avec microSD et OTA LoRa</h3>
-      <p class="build-time">Build : 10 décembre 2026 à 11:22:35 UTC</p>
+      <p class="build-time">Build : 10 décembre 2026 à 20:19:09 UTC</p>
       <esp-web-install-button class="install-btn" manifest="manifest-ttgo-lora32-v21-sd.json">
         <button slot="activate">Installer ou mettre à jour</button>
         <span slot="unsupported">Navigateur non compatible. Utilisez Chrome, Edge ou Chromium.</span>
@@ -85,7 +85,7 @@
 
     <div class="board">
       <h3>Heltec WiFi LoRa 32 V3.2</h3>
-      <p class="build-time">Build : 10 décembre 2026 à 11:22:46 UTC</p>
+      <p class="build-time">Build : 10 décembre 2026 à 20:19:26 UTC</p>
       <esp-web-install-button class="install-btn" manifest="manifest-heltec-wifi-lora-32-v3-2.json">
         <button slot="activate">Installer ou mettre à jour</button>
         <span slot="unsupported">Navigateur non compatible. Utilisez Chrome, Edge ou Chromium.</span>
@@ -95,7 +95,7 @@
 
     <div class="board">
       <h3>QRP Labs LightGateway Plus 1.0</h3>
-      <p class="build-time">Build : 10 décembre 2026 à 11:22:59 UTC</p>
+      <p class="build-time">Build : 10 décembre 2026 à 20:19:37 UTC</p>
       <esp-web-install-button class="install-btn" manifest="manifest-qrplabs-lightgateway-plus-1-0.json">
         <button slot="activate">Installer ou mettre à jour</button>
         <span slot="unsupported">Navigateur non compatible. Utilisez Chrome, Edge ou Chromium.</span>
@@ -104,7 +104,7 @@
     </div>
   </div>
 
-  <p class="version">Trois variants <strong>4.0.2RXT-OTA2.3</strong> du 10 décembre 2026 : un relais FUOTA qui porte le même indicatif que sa cible s'inscrit dans la route sous son nom tactique (Graywolf récent requis, nouveau firmware sur le relais seulement). Un second chemin de retour observé est mémorisé, sans servir à l'émission, et les copies de nos propres relayages réentendues sont ignorées. Le chemin de retour appris ne prend plus un alias épuisé (<code>WIDE2*</code>) pour un digipeater, et une trame relayée uniquement par des alias ne remplace plus le chemin connu. Comprend les changements du 8 décembre : requêtes et commandes locales traitées même sans rôle digi ni connexion APRS-IS ; <code>?APRSV</code> renvoie la date UTC exacte du build, identique à la WebUI. Authentification et contrôle du relayage conservés. Blocs FUOTA inchangés à 128 octets.</p>
+  <p class="version">Trois variants <strong>4.0.2RXT-OTA2.3</strong> du 10 décembre 2026 : une station peut envoyer elle-même l'image qu'elle fait tourner à une voisine, Graywolf autorisant et activant la mise à jour (Graywolf récent requis) ; commande signée <code>RESTART</code> ; un relais FUOTA qui porte le même indicatif que sa cible s'inscrit dans la route sous son nom tactique (Graywolf récent requis, nouveau firmware sur le relais seulement). Un second chemin de retour observé est mémorisé, sans servir à l'émission, et les copies de nos propres relayages réentendues sont ignorées. Le chemin de retour appris ne prend plus un alias épuisé (<code>WIDE2*</code>) pour un digipeater, et une trame relayée uniquement par des alias ne remplace plus le chemin connu. Comprend les changements du 8 décembre : requêtes et commandes locales traitées même sans rôle digi ni connexion APRS-IS ; <code>?APRSV</code> renvoie la date UTC exacte du build, identique à la WebUI. Authentification et contrôle du relayage conservés. Blocs FUOTA inchangés à 128 octets.</p>
 
   <p>Le cycle FUOTA complet a été testé sur des builds TTGO/SX1278 précédents : transfert, activation, rollback temporisé, réactivation et confirmation radio. Sur le build TTGO du 8 décembre, <code>?APRSV</code> a répondu par radio avec digi et APRS-IS désactivés ; la date renvoyée et la configuration conservée ont été vérifiées. Le 9 décembre, sur TTGO, le chemin de retour a été vérifié par radio avec des trames aux chemins imposés : relais nommé appris, conservé après une trame relayée seulement par <code>WIDE1*,WIDE2*</code>, puis remplacé par DIRECT. Ce nouveau build n'a pas encore refait un cycle FUOTA complet. Les nouveaux builds Heltec et QRP Labs compilent, sans essai matériel de ces correctifs.</p>
   <p><a href="tests/2026-11-14/FULL_RELAYED_OTA_CYCLE_VALIDATION_20261114_en.md">Full-cycle RF report (English)</a> &middot; <a href="tests/2026-11-14/VALIDATION_CYCLE_OTA_COMPLET_20261114_fr.md">Compte rendu fran&ccedil;ais</a><br>
