@@ -785,7 +785,12 @@ bool handle(const uint8_t* f,size_t n) {
     if(result==labota::OK && op==RETURN_NORMAL)profile.requestReturn(millis());
     if(result==labota::OK && (op==ACTIVATE || op==WINDOW_ACTIVATE))rebootAt=millis()+400;
     if(result==labota::OK && op==ABORT)cancel();
-    if(op!=DATA || result!=labota::OK)Serial.printf("[RFOTA] op=%u status=%u offset=%lu\n",op,result,(unsigned long)session.written);
+    if(op!=DATA || result!=labota::OK) {
+        // Window operations report the page position and the durable bytes.
+        bool windowOp=op>=WINDOW_START && op<=WINDOW_ACTIVATE;
+        Serial.printf("[RFOTA] op=%u status=%u request=%lu written=%lu%s\n",op,result,(unsigned long)offset,
+            (unsigned long)(windowOp?pages.written:session.written),served?" served":"");
+    }
     return true;
 }
 }
