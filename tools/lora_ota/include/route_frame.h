@@ -29,6 +29,9 @@ inline bool upstreamFrom(const View& v,const char* target,const char* next) {
 }
 // Neighbours of a relay must be two distinct stations, neither being itself;
 // the controller can only be upstream and the target only downstream.
+inline const char* relayAddress(const char* station,const char* tactical,const char* target) {
+    return !strcmp(station,target) && *tactical ? tactical : station;
+}
 inline bool validNeighbours(const char* self,const char* controller,const char* target,
         const char* previous,const char* next) {
     return strcmp(previous,self) && strcmp(next,self) && strcmp(previous,next) &&

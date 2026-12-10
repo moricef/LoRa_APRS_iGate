@@ -211,6 +211,7 @@ const char* setRadioRoute(uint8_t mode,const char* src,const char* peer,const ch
     }
     const char* self=Config.callsign.c_str();
     if(!validName(src)||!validName(peer))return "OTA ROUTE BAD NAME";
+    if(mode==ROLE_RELAY)self=routeota::relayAddress(self,Config.tacticalCallsign.c_str(),peer);
     if(!validName(self))return "OTA ROUTE CALLSIGN TOO LONG";
     if(!strcmp(peer,self)||!strcmp(peer,src))return "OTA ROUTE BAD NAME";
     const char* dst=mode==ROLE_RELAY?peer:self;

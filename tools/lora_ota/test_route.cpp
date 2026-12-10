@@ -86,6 +86,9 @@ int main() {
         assert(!routeota::upstreamFrom(view,T,R2) && !routeota::downstreamFrom(view,C,C));
         // Neighbour sanity of a relay.
         assert(routeota::validNeighbours(R1,C,T,C,T));
+        const char* az=routeota::relayAddress("N7UV","FLGSTF","N7UV");
+        assert(!strcmp(az,"FLGSTF") && routeota::validNeighbours(az,"N7UV-13","N7UV","N7UV-13","N7UV"));
+        assert(!strcmp(routeota::relayAddress("N7UV","FLGSTF","OTHER"),"N7UV"));
         assert(routeota::validNeighbours(R1,C,T,C,R2));
         assert(routeota::validNeighbours(R2,C,T,R1,T));
         assert(!routeota::validNeighbours(R1,C,T,R1,T));  // itself upstream
