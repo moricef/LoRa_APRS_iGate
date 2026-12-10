@@ -125,6 +125,23 @@ int main() {
         assert(t.pages.state==RECEIVING); // progress kept for a later resume
         const uint8_t zero[8]{};assert(!e.begin(serving,t.self,zero,size,0,20000));
     }
+    // Listening windows: every third committed page, no frame for LISTEN_MS.
+    {
+        Target t;t.store.expected=&image;assert(t.pages.start(manifest,40)==OK);assert(t.source.set(serving,8));
+        Station io(image,t);ServeEngine e;uint32_t now=0;
+        assert(e.begin(serving,t.self,t.nonce,size,0,20000));
+        unsigned windows=0;uint32_t quietStart=0;bool quiet=false;
+        while(e.active()) {
+            unsigned before=io.sent;e.tick(now,io);
+            for(auto& r:t.replies)e.reply(r.data(),r.size());
+            t.replies.clear();
+            if(e.listening && !quiet) {quiet=true;quietStart=now;++windows;}
+            if(quiet && !e.listening) {quiet=false;assert(now-quietStart>=ServeEngine::LISTEN_MS);}
+            if(e.listening)assert(io.sent==before);
+            now+=10;
+        }
+        assert(e.state==ServeEngine::DONE && windows==1); // 4 pages: one window after the third
+    }
     puts("serve engine: repairs, resume, unauthorised source, SHA refusal, read failure and stop passed");
     return 0;
 }

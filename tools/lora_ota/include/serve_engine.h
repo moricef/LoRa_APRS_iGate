@@ -23,13 +23,19 @@ struct ServeEngine {
     enum Failure : uint8_t {NONE,READ,SEND,NO_REPLY,BAD_REPLY,REPAIRS,FINISH_REFUSED,STOPPED};
     static constexpr unsigned QUERY_TRIES=2,FINISH_TRIES=4,RETURN_TRIES=2,PAGE_ATTEMPTS=16;
     static constexpr uint8_t ACK_OP=128;
+    // Every third committed page, stay in reception for a moment: the
+    // controller hears the target's answer and sends its orders right then.
+    static constexpr unsigned LISTEN_EVERY=3;
+    static constexpr uint32_t LISTEN_MS=400;
 
     State state=IDLE;
     Failure failure=NONE;
     uint8_t self[8]{},target[8]{},nonce[8]{};
     uint32_t total=0,position=0,length=0,mask=0,missing=0,lastWritten=0;
     uint32_t timeoutMs=20000,waitUntil=0,repairs=0;
-    unsigned nextIndex=0,attempt=0,tries=0;
+    unsigned nextIndex=0,attempt=0,tries=0,sinceListen=0;
+    uint32_t listenUntil=0;
+    bool listenPending=false,listening=false;
     bool waiting=false,stopping=false;
 
     // start: the durable offset the target reported for this manifest.
@@ -41,6 +47,7 @@ struct ServeEngine {
            !ownAddress[0] || !targetAddress[0] || !memcmp(sessionNonce,zero,8) || !replyTimeoutMs)return false;
         memcpy(self,ownAddress,8);memcpy(target,targetAddress,8);memcpy(nonce,sessionNonce,8);
         total=imageSize;position=start;timeoutMs=replyTimeoutMs;repairs=0;failure=NONE;stopping=false;
+        sinceListen=0;listenPending=listening=false;
         if(position==total)enter(FINISHING);else openPage();
         return true;
     }
@@ -55,6 +62,11 @@ struct ServeEngine {
     bool active() const {return state!=IDLE && state!=DONE && state!=FAILED;}
 
     void tick(uint32_t now,ServeIo& io) {
+        if(listenPending) {listenPending=false;listening=true;listenUntil=now+LISTEN_MS;return;}
+        if(listening) {
+            if(int32_t(now-listenUntil)<0)return;
+            listening=false;
+        }
         if(state==SENDING) {
             while(nextIndex<32 && !(missing&(uint32_t(1)<<nextIndex)))++nextIndex;
             if(nextIndex<32) {
@@ -98,6 +110,7 @@ struct ServeEngine {
             waiting=false;lastWritten=written;
             if(bitmap==mask && written==position+length) {
                 position+=length;
+                if(++sinceListen>=LISTEN_EVERY) {sinceListen=0;listenPending=true;}
                 if(position==total)enter(FINISHING);else openPage();
                 return;
             }
