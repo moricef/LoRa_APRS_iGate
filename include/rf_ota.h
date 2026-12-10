@@ -8,6 +8,8 @@ void earlyBoot();
 void begin();
 void tick();
 bool handle(const uint8_t* data,size_t size);
+// Direct frame from the station authorised to serve this target's session.
+bool servedFrame(const uint8_t* data,size_t size);
 bool busy();
 bool handleAprsControl(const String& packet);
 bool forwardRendezvousControl(const String& packet);
@@ -19,6 +21,7 @@ inline void earlyBoot() {}
 inline void begin() {}
 inline void tick() {}
 inline bool handle(const uint8_t*,size_t) { return false; }
+inline bool servedFrame(const uint8_t*,size_t) { return false; }
 inline bool busy() { return false; }
 inline bool handleAprsControl(const String&) { return false; }
 inline bool forwardRendezvousControl(const String&) { return false; }

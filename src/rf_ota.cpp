@@ -20,6 +20,7 @@
 #include "ota_rendezvous.h"
 #include "station_utils.h"
 #include "window_flash_store.h"
+#include "serve_source.h"
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
 #include "hal/usb_serial_jtag_ll.h"
 #endif
@@ -43,6 +44,8 @@ uint8_t nonce[8]{},peer[8]{};
 Rendezvous rendezvous;
 char rendezvousRecipient[9]{};
 constexpr uint8_t RADIO_STATE=32,RENDEZVOUS=33,MAINTAIN=34,RELEASE=35;
+static_assert(RETURN_NORMAL==labota::SERVED_RETURN_NORMAL,"served RETURN_NORMAL code");
+labota::ServeSource serveSource;
 char serialInput[640];size_t serialLength=0;bool serialOverflow=false;
 
 // Written just before an image is selected by a radio command. At the next
@@ -260,7 +263,7 @@ void reply(const uint8_t* request,Status result) {
     memcpy(frame+len,digest,16);LoRa_Utils::sendOtaFrame(frame,len+16);
 }
 void cancel() {
-    session.cancel();armed=false;memset(nonce,0,8);
+    session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();
     pages.suspend(); // retain the durable checkpoint for a fresh authenticated session
     if(profile.mode!=ProfileLease::NORMAL)LoRa_Utils::setOtaFastProfile(false);
     profile.reset();
@@ -566,12 +569,17 @@ void tick() {
     }
     serialCommands();
 }
+bool servedFrame(const uint8_t* f,size_t n) {
+    return armed && n>=35 && address(f+27,Config.callsign) && serveSource.accepts(f,n,nonce);
+}
 bool handle(const uint8_t* f,size_t n) {
     if(n<3||memcmp(f,"\x3c\xff\x7e",3))return false;
     if(n<51||n>255||f[3]!=2||isUpdatingOTA||!Config.loramodule.txActive||Config.digi.ecoMode!=0)return true;
     size_t body=(size_t(f[17])<<8)|f[18];
-    if(n!=51+body || !address(f+27,Config.callsign) ||
-       !address(f+19,Config.remoteManagement.authController) || !equalTag(f,n))return true;
+    // Data from the station named by SERVE_SOURCE carries no key of ours.
+    const bool served=armed && address(f+27,Config.callsign) && serveSource.accepts(f,n,nonce);
+    if(!served && (n!=51+body || !address(f+27,Config.callsign) ||
+       !address(f+19,Config.remoteManagement.authController) || !equalTag(f,n)))return true;
     uint32_t offset=get32(f+13);uint8_t op=f[4];
     // A stateless, challenge-correlated proof never arms a new transfer.
     if(op==RADIO_STATE) {if(!body)radioStateReply(f,labota::OK);return true;}
@@ -589,7 +597,7 @@ bool handle(const uint8_t* f,size_t n) {
         armed=true;armedAt=lastPacket=millis();reply(f,labota::OK);
         Serial.println("[RFOTA] Authenticated session armed");return true;
     }
-    if(!armed||memcmp(f+5,nonce,8)||memcmp(peer,f+19,8))return true;
+    if(!armed||memcmp(f+5,nonce,8)||(!served && memcmp(peer,f+19,8)))return true;
     if(op==RENDEZVOUS || op==MAINTAIN || op==RELEASE) {
         Status result=ORDER;
         if(op==RENDEZVOUS && !pending && body==19 && offset==0 &&
@@ -684,7 +692,15 @@ bool handle(const uint8_t* f,size_t n) {
             pageStorage.verifySample(pages.manifest)?labota::OK:VERIFY;
     }
 #endif
-    else if(op==WINDOW_START)result=offset || session.state!=IDLE?ORDER:pages.start(f+35,body);
+    else if(op==labota::SERVE_SOURCE) {
+        // Signed by the controller, after the signed manifest of this session.
+        result=offset || pages.state==IDLE || !pages.manifest.size?ORDER:
+            serveSource.set(f+35,body)?labota::OK:FORMAT;
+    }
+    else if(op==WINDOW_START) {
+        serveSource.clear(); // a new manifest needs a new serving authorisation
+        result=offset || session.state!=IDLE?ORDER:pages.start(f+35,body);
+    }
     else if(op==WINDOW_DATA) {
 #ifdef RFOTA_DIAGNOSTICS
         if(pageStorage.cutPaused)return true;

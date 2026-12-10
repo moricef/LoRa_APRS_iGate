@@ -881,7 +881,8 @@ namespace LoRa_Utils {
         if (RF_OTA::bridgeActive() &&
             RF_OTA::bridgeFrame(data,length,radio.getRSSI(),radio.getSNR(),radio.getFrequencyError())) return "";
         if (RF_ROUTE::handle(data,length)) return "";
-        if (RF_ROUTE::requiresRelay() && length>=3 && !memcmp(data,"\x3c\xff\x7e",3)) return "";
+        if (RF_ROUTE::requiresRelay() && length>=3 && !memcmp(data,"\x3c\xff\x7e",3) &&
+            !RF_OTA::servedFrame(data,length)) return "";
         if (RF_OTA::handle(data,length)) return "";
         if (NATIVE_APRS::isNativeFrame(data, length)) {
             std::string tnc2;
