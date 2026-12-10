@@ -60,6 +60,7 @@ static_assert(STATION_Utils::DEDUP_RETURN_ROUTE == PACKET_DEDUP::RETURN_ROUTE,
 
 bool saveNewDigiEcoModeConfig   = false;
 bool pendingTxOff               = false;   // ?TX=OFF accepted, applied once the output buffer is empty
+bool pendingRestart             = false;   // ?RESTART accepted, applied once the output buffer is empty
 bool packetIsBeacon             = false;
 
 
@@ -309,6 +310,11 @@ namespace STATION_Utils {
         if (pendingTxOff && outputPacketBuffer.empty()) {
             Config.loramodule.txActive  = false;
             pendingTxOff                = false;
+        }
+        if (pendingRestart && outputPacketBuffer.empty()) {
+            Serial.println("Authenticated restart");
+            delay(500);
+            ESP.restart();
         }
     }
 

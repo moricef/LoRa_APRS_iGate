@@ -33,6 +33,7 @@ extern int                              freqOffset;
 extern bool                             shouldSleepLowVoltage;
 extern bool                             saveNewDigiEcoModeConfig;
 extern bool                             pendingTxOff;
+extern bool                             pendingRestart;
 extern String                           versionNumber;
 
 
@@ -77,7 +78,8 @@ namespace QUERY_Utils {
                                           queryQuestion.startsWith("?EM=ON") ||
                                           queryQuestion.startsWith("?TX=ON") ||
                                           queryQuestion.startsWith("?TX=OFF") ||
-                                          queryQuestion.startsWith("?COMMIT");
+                                          queryQuestion.startsWith("?COMMIT") ||
+                                          queryQuestion.startsWith("?RESTART");
         if (answer != "") {
             // Authentication failure response already selected above.
         } else if (queryQuestion == "?RXT=ON" || queryQuestion == "?RXT=OFF" || queryQuestion == "?RXT=?") {
@@ -186,6 +188,9 @@ namespace QUERY_Utils {
                 }
             } else if (queryQuestion == "?TX=?") {
                 answer = (radioTxActive && !pendingTxOff) ? "TX=ON" : "TX=OFF";
+            } else if (queryQuestion == "?RESTART") {    // after the ack and this answer are sent
+                pendingRestart = true;
+                answer = "Restarting";
             } else if (queryQuestion == "?COMMIT") {     // saving for next reboot
                 answer = "New Config Saved";
                 if (pendingTxOff) Config.loramodule.txActive = false;   // save TX as it will be once the answer is sent

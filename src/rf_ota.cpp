@@ -49,7 +49,7 @@ static_assert(RETURN_NORMAL==labota::SERVED_RETURN_NORMAL,"served RETURN_NORMAL 
 labota::ServeSource serveSource;
 // This station serving its own running image to a neighbour (SERVE, signed
 // by the controller in this station's session).
-constexpr uint8_t SERVE=37,SERVE_STATUS=38,SERVE_STOP=39;
+constexpr uint8_t SERVE=37,SERVE_STATUS=38,SERVE_STOP=39,RESTART=40;
 labota::ServeEngine server;
 struct PartitionServeIo : labota::ServeIo {
     const esp_partition_t* part=nullptr;
@@ -661,7 +661,9 @@ bool handle(const uint8_t* f,size_t n) {
     }
     if(rendezvous.phase!=Rendezvous::SERVICE) {reply(f,labota::BUSY);return true;}
     lastPacket=millis();profile.activity(lastPacket);Status result=FORMAT;
-    if(op==PREPARE_FAST) {
+    // Authenticated restart, accepted in any state, including while serving.
+    if(op==RESTART)result=body||offset?FORMAT:labota::OK;
+    else if(op==PREPARE_FAST) {
         FastProfileRequest candidate;
         if(pending || session.state!=IDLE || pages.state!=IDLE ||
            !FastProfileRequest::decode(f+35,body,candidate) ||
@@ -784,7 +786,7 @@ bool handle(const uint8_t* f,size_t n) {
     reply(f,result);
     if(result==labota::OK && op==PREPARE_FAST)profile.prepare(millis(),proposedFast.lease);
     if(result==labota::OK && op==RETURN_NORMAL)profile.requestReturn(millis());
-    if(result==labota::OK && (op==ACTIVATE || op==WINDOW_ACTIVATE))rebootAt=millis()+400;
+    if(result==labota::OK && (op==ACTIVATE || op==WINDOW_ACTIVATE || op==RESTART))rebootAt=millis()+400;
     if(result==labota::OK && op==ABORT)cancel();
     if(op!=DATA || result!=labota::OK) {
         // Window operations report the page position and the durable bytes.

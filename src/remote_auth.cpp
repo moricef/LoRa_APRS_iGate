@@ -142,7 +142,7 @@ bool allowedCommand(const String& command) {
     if (labota::AprsOtaCommand::parse(std::string(command.c_str()), ota)) return true;
 #endif
     return command == "EM=ON" || command == "EM=OFF" || command == "TX=ON" ||
-           command == "TX=OFF" || command == "COMMIT";
+           command == "TX=OFF" || command == "COMMIT" || command == "RESTART";
 }
 
 bool loadSecret(uint8_t secret[kSecretLength]) {
