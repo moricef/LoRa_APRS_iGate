@@ -37,6 +37,8 @@ Les tailles avec RXT sont des estimations distinctes des essais de codec.
 (en anglais) : transport par pages testé, différentiel, disposition de la flash,
 campagnes automatiques ou pilotées ; complément du 9 décembre 2026 (retours de Jon N7UV : disponibilité des stations, propagation par voisins, dépôt d'images, tailles de delta mesurées sur OTA2.3). Proposition, pas une décision.
 
+[Station qui sert sa propre image à un voisin](proposals/LORA_OTA_SERVE.md) (en anglais) : conception retenue le 10 décembre 2026, branche `feature/ota-serve`.
+
 [OTA LoRa expérimental](proposals/LORA_OTA_BENCH_fr.md) : banc autonome,
 puis intégration iGate avec armement radio, confirmation du démarrage
 et retour automatique après changement de profil. Le transfert complet
