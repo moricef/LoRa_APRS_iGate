@@ -122,10 +122,11 @@ board model, and serve it without installing it. This needs room for about
 1.8 MB. With the current 4 MB layout (two 1,920 KB application slots, 128 KB
 SPIFFS, 64 KB coredump) the only space is the relay's own inactive slot, which
 holds its own update and resume point. The TTGO variants have a microSD slot.
-The flash size of the QRP Labs LightGateway Plus is not published by QRP Labs;
-the PlatformIO board used to build it (`esp32-s3-devkitc-1`) assumes 8 MB, which
-is a development-board default, not product data. `esptool flash_id` on a
-board would settle it; if it is 8 MB, the upper 4 MB are unused today.
+The flash size of the QRP Labs LightGateway Plus is not published by QRP Labs.
+On 10 December 2026 Jon N7UV read one of his boards over USB: 8 MB of flash,
+with our partition table (two 1,920 KB application slots from 0x10000, SPIFFS
+at 0x3D0000, coredump at 0x3F0000) and the upper 4 MB (4,194,304 bytes)
+unused. The Heltec V3.2 (ESP32-S3FN8) also has 8 MB. Only the TTGO has 4 MB.
 
 **Rights.** Serving the bytes and authorising an update stay separate, as in
 "Two separate rights": the controller authorises one target and one image
