@@ -21,6 +21,7 @@
 #include "station_utils.h"
 #include "window_flash_store.h"
 #include "serve_source.h"
+#include "serve_engine.h"
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
 #include "hal/usb_serial_jtag_ll.h"
 #endif
@@ -46,6 +47,17 @@ char rendezvousRecipient[9]{};
 constexpr uint8_t RADIO_STATE=32,RENDEZVOUS=33,MAINTAIN=34,RELEASE=35;
 static_assert(RETURN_NORMAL==labota::SERVED_RETURN_NORMAL,"served RETURN_NORMAL code");
 labota::ServeSource serveSource;
+// This station serving its own running image to a neighbour (SERVE, signed
+// by the controller in this station's session).
+constexpr uint8_t SERVE=37,SERVE_STATUS=38;
+labota::ServeEngine server;
+struct PartitionServeIo : labota::ServeIo {
+    const esp_partition_t* part=nullptr;
+    bool read(uint32_t offset,uint8_t* out,size_t size) override {
+        return part && esp_partition_read(part,offset,out,size)==ESP_OK;
+    }
+    bool send(const uint8_t* frame,size_t size) override {return LoRa_Utils::sendOtaFrame(frame,size);}
+} serverIo;
 char serialInput[640];size_t serialLength=0;bool serialOverflow=false;
 
 // Written just before an image is selected by a radio command. At the next
@@ -236,6 +248,12 @@ void reply(const uint8_t* request,Status result) {
         if(REMOTE_AUTH::otaTag(frame,97,digest)) {memcpy(frame+97,digest,16);LoRa_Utils::sendOtaFrame(frame,113);}
         return;
     }
+    if(request[4]==SERVE_STATUS) {
+        frame[41]=server.state;frame[42]=server.failure;put32(frame+43,server.position);
+        put32(frame+47,server.total);put32(frame+51,server.repairs);frame[18]=20;uint8_t digest[32];
+        if(REMOTE_AUTH::otaTag(frame,55,digest)) {memcpy(frame+55,digest,16);LoRa_Utils::sendOtaFrame(frame,71);}
+        return;
+    }
     if(request[4]==NETWORK_STATUS) {
         frame[41]=uint8_t(WiFi.getMode());frame[42]=networkManager->isConnected()?1:0;
         frame[43]=networkManager->hasActiveInterface()?1:0;frame[18]=9;
@@ -263,7 +281,7 @@ void reply(const uint8_t* request,Status result) {
     memcpy(frame+len,digest,16);LoRa_Utils::sendOtaFrame(frame,len+16);
 }
 void cancel() {
-    session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();
+    session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();server.stop();
     pages.suspend(); // retain the durable checkpoint for a fresh authenticated session
     if(profile.mode!=ProfileLease::NORMAL)LoRa_Utils::setOtaFastProfile(false);
     profile.reset();
@@ -551,6 +569,15 @@ void tick() {
         LoRa_Utils::setRendezvousProfile(rendezvous.radio,false);
         rendezvousRecipient[0]=0;
     }
+    if(server.active()) {
+        server.tick(millis(),serverIo);
+        lastPacket=millis();profile.activity(lastPacket);
+        if(!server.active()) {
+            Serial.printf("[RFOTA] Serving ended state=%u failure=%u written=%lu repairs=%lu\n",server.state,server.failure,
+                (unsigned long)server.lastWritten,(unsigned long)server.repairs);
+            if(profile.mode==ProfileLease::FAST)profile.requestReturn(millis());
+        }
+    }
     if(armed && (uint32_t(millis()-armedAt)>7200000U || uint32_t(millis()-lastPacket)>60000U)) {
         Serial.println("[RFOTA] Session expired");cancel();
     }
@@ -576,6 +603,9 @@ bool handle(const uint8_t* f,size_t n) {
     if(n<3||memcmp(f,"\x3c\xff\x7e",3))return false;
     if(n<51||n>255||f[3]!=2||isUpdatingOTA||!Config.loramodule.txActive||Config.digi.ecoMode!=0)return true;
     size_t body=(size_t(f[17])<<8)|f[18];
+    if(server.active() && f[4]==labota::ServeEngine::ACK_OP && !memcmp(f+19,server.target,8)) {
+        server.reply(f,n);return true; // the target answering what this station serves
+    }
     // Data from the station named by SERVE_SOURCE carries no key of ours.
     const bool served=armed && address(f+27,Config.callsign) && serveSource.accepts(f,n,nonce);
     if(!served && (n!=51+body || !address(f+27,Config.callsign) ||
@@ -692,6 +722,28 @@ bool handle(const uint8_t* f,size_t n) {
             pageStorage.verifySample(pages.manifest)?labota::OK:VERIFY;
     }
 #endif
+    else if(op==SERVE_STATUS)result=body?FORMAT:labota::OK;
+    else if(op==SERVE) {
+        // target 8, target session nonce 8, size 4, SHA-256 32, board 4,
+        // target's durable offset 4, reply timeout in ms 4.
+        uint8_t actual[32];
+        const esp_partition_t* running=esp_ota_get_running_partition();
+        uint32_t size=get32(f+51);
+        if(body!=64 || offset)result=FORMAT;
+        else if(server.active() || session.state!=IDLE || pages.state!=IDLE || RF_ROUTE::busy())result=labota::BUSY;
+        else if(get32(f+87)!=labota::BOARD || !size || size>running->size ||
+                !hashPartition(running,size,actual) || memcmp(actual,f+55,32))result=VERIFY;
+        else {
+            // Same rule as a relay: a station sharing the target's callsign
+            // is known to it by its tactical name.
+            String name=Config.callsign;
+            if(address(f+35,name) && !Config.tacticalCallsign.isEmpty())name=Config.tacticalCallsign;
+            uint8_t self[8]{};memcpy(self,name.c_str(),std::min(size_t(8),size_t(name.length())));
+            serverIo.part=running;
+            result=server.begin(self,f+35,f+43,size,get32(f+91),get32(f+95))?labota::OK:FORMAT;
+            if(result==labota::OK)Serial.printf("[RFOTA] Serving %lu bytes from %lu\n",(unsigned long)size,(unsigned long)get32(f+91));
+        }
+    }
     else if(op==labota::SERVE_SOURCE) {
         // Signed by the controller, after the signed manifest of this session.
         result=offset || pages.state==IDLE || !pages.manifest.size?ORDER:
