@@ -35,6 +35,57 @@ Une première copie reçue directement enregistre donc `DIRECT`, même si une
 copie relayée arrive ensuite. Un paquet ultérieur comportant une information
 différente peut enseigner un nouveau chemin.
 
+## Observation passive de deux chemins (expérimental)
+
+Le firmware conserve désormais, en RAM pour chaque station, une observation
+du chemin principal et une alternative distincte. Chaque observation porte
+son propre horodatage `millis()`. Une copie RF ultérieure pendant les 25 secondes
+peut enseigner l'alternative, mais ne remplace jamais le chemin sélectionné.
+Une copie suivant un chemin déjà mémorisé actualise seulement sa date.
+
+Si une troisième route distincte arrive, elle remplace l'alternative. Quand
+un nouveau paquet sélectionne un autre chemin selon la politique existante,
+l'ancien principal devient l'alternative avec sa date d'observation conservée.
+`DIRECT` est une observation valide et n'est pas assimilé à une route inconnue.
+Un chemin rejeté par le décodeur ne crée aucune observation.
+Une copie dont la portion déjà utilisée du chemin contient notre indicatif
+ou notre nom tactique est exclue des observations et du choix du chemin
+d'émission, même après 25 secondes. Réentendre notre propre relayage ne
+réserve pas la place de première copie pour l'apprentissage du chemin.
+La comparaison des indicatifs ignore la casse.
+
+Les deux observations expirent indépendamment après `rememberStationTime`
+minutes sans réception sur leur chemin, lors du prochain accès à la table.
+Cette expiration n'effectue aucune promotion de l'alternative. La route utilisée
+par `getReturnPath` reste gérée par le mécanisme historique et par la présence
+de la station dans la table des stations entendues ; l'observation passive ne
+modifie pas cette durée d'éligibilité.
+
+Le diagnostic `[RETURN-PATH] Observed alternative for ... via ... at millis=...`
+permet de constater l'apprentissage ; `(not selected)` rappelle que ce chemin
+n'est pas employé pour émettre.
+Le diagnostic n'est émis que lorsque l'alternative est observée ou remplacée,
+pas à chaque rafraîchissement du principal.
+Les réponses locales et les messages descendants continuent d'utiliser
+uniquement le chemin choisi par la première copie.
+Il n'y a ni émission de découverte, ni tentative supplémentaire, ni repli WIDE,
+ni qualification de chemin à partir d'un ACK.
+
+Validation logicielle : `make -C test/return_route_host test` et
+`make -C test/packet_dedup_host test`. Les tests couvrent les deux chemins,
+le remplacement, les dates indépendantes, le rejet des chemins malformés,
+l'expiration, le débordement de `millis()` et les octets des réponses/paquets
+tiers construits avec le chemin sélectionné. La compilation TTGO est vérifiée.
+Le test d'intégration compile le véritable `station_utils.cpp` avec des
+dépendances matérielles simulées. Il vérifie les copies réentendues via notre
+propre indicatif (légal ou tactique), l'absence de diagnostic d'alternative sur
+un simple rafraîchissement du principal, le chemin renvoyé et l'expiration.
+Il contrôle aussi que la file d'émission reste vide et qu'aucun appel radio
+n'est effectué par ces réceptions. Le suivi des objets ne porte pas de cache
+de chemins. Les contrôles mémoire ASan/UBSan passent sur cette intégration.
+L'observation sur des cartes physiques reste à effectuer ; les essais RF
+historiques ci-dessous ne valident pas ce nouvel ajout.
+
 ## Sécurité et durée de validité
 
 - Un chemin appris expire avec l'entrée `rememberStationTime` existante.

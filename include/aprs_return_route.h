@@ -2,6 +2,7 @@
 #define APRS_RETURN_ROUTE_H_
 
 #include <string>
+#include <cstdint>
 #include <vector>
 
 namespace APRS_RETURN_ROUTE {
@@ -9,6 +10,26 @@ namespace APRS_RETURN_ROUTE {
 struct Result {
     bool valid = false;
     std::string path;
+    // Kept for historical derivation, but not independent evidence of a route.
+    bool traversedSelf = false;
+};
+
+struct Observation {
+    Result route;
+    uint32_t lastSeen = 0;
+
+    Observation() = default;
+    Observation(const Result& observed, uint32_t when) : route(observed), lastSeen(when) {}
+};
+
+// Passive evidence only: expiration never selects or promotes a transmit path.
+struct Observations {
+    Observation primary;
+    Observation alternative;
+
+    void expire(uint32_t now, uint32_t lifetime);
+    // True only when the alternative was observed or replaced.
+    bool observe(const Result& route, uint32_t now, uint32_t lifetime, bool selected);
 };
 
 // Derive an explicit return path from the used portion of an RF TNC2 path.

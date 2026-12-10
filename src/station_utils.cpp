@@ -36,7 +36,11 @@ extern bool                     shouldSleepLowVoltage;
 std::vector<LastHeardStation>   lastHeardStations;
 std::vector<String>             blacklist;
 std::vector<String>             managers;
-std::vector<LastHeardStation>   lastHeardObjects;
+struct LastHeardObject {
+    uint32_t lastHeardTime;
+    String station;
+};
+std::vector<LastHeardObject> lastHeardObjects;
 
 struct OutputPacketBuffer {
     String                    packet;
@@ -126,7 +130,7 @@ namespace STATION_Utils {
         for (int i = 0; i < lastHeardObjects.size(); i++) {                 // Check if i should Tx object
             if (lastHeardObjects[i].station == object) return false;
         }
-        lastHeardObjects.emplace_back(LastHeardStation{millis(), object, "", false});  // Add new object and Tx
+        lastHeardObjects.push_back({millis(), object});  // Add new object and Tx
         return true;
     }
 
@@ -135,6 +139,7 @@ namespace STATION_Utils {
         uint32_t timeout        = Config.rememberStationTime * 60UL * 1000UL;
 
         for (int i = lastHeardStations.size() - 1; i >= 0; i--) {
+            lastHeardStations[i].observedPaths.expire(currentTime, timeout);
             if (currentTime - lastHeardStations[i].lastHeardTime >= timeout) {
                 lastHeardStations.erase(lastHeardStations.begin() + i);
             }
@@ -167,6 +172,9 @@ namespace STATION_Utils {
         return false;
     }
 
+    static APRS_RETURN_ROUTE::Result deriveReturnPath(const String& packet);
+    static void recordReturnPath(const String& station, const APRS_RETURN_ROUTE::Result& result, bool select);
+
     void observeReturnPath(const String& packet) {
         const int gt = packet.indexOf('>');
         const int colon = packet.indexOf(':');
@@ -180,17 +188,18 @@ namespace STATION_Utils {
         if (sender == Config.callsign || sender == Config.tacticalCallsign ||
             !Utils::callsignIsValid(sender)) return;
         updateLastHeard(sender);
+        const auto route = deriveReturnPath(packet);
+        if (route.traversedSelf) return;
         const int comma = packet.indexOf(',', gt + 1);
         const String aprsDestination = packet.substring(gt + 1,
             comma != -1 && comma < colon ? comma : colon);
         // First RF copy wins, independently of upload and relay decisions.
-        if (claimPacketDestination(sender, packet.substring(colon + 1),
-                                   DEDUP_RETURN_ROUTE, aprsDestination)) {
-            learnReturnPath(sender, packet);
-        }
+        const bool select = claimPacketDestination(sender, packet.substring(colon + 1),
+                                                   DEDUP_RETURN_ROUTE, aprsDestination);
+        recordReturnPath(sender, route, select);
     }
 
-    void learnReturnPath(const String& station, const String& packet) {
+    static APRS_RETURN_ROUTE::Result deriveReturnPath(const String& packet) {
         std::vector<std::string> aliases;
         aliases.emplace_back("WIDE");
         unsigned int start = 0;
@@ -208,12 +217,20 @@ namespace STATION_Utils {
             start = end + 1;
         }
 
-        const APRS_RETURN_ROUTE::Result result = APRS_RETURN_ROUTE::derive(
+        return APRS_RETURN_ROUTE::derive(
             std::string(packet.c_str(), packet.length()),
             std::string(Config.callsign.c_str(), Config.callsign.length()),
             std::string(Config.tacticalCallsign.c_str(), Config.tacticalCallsign.length()), aliases);
+    }
+
+    void learnReturnPath(const String& station, const String& packet) {
+        const auto route = deriveReturnPath(packet);
+        if (!route.traversedSelf) recordReturnPath(station, route, true);
+    }
+
+    static void recordReturnPath(const String& station, const APRS_RETURN_ROUTE::Result& result, bool select) {
         if (!result.valid) {
-            Utils::println("[RETURN-PATH] Invalid RF path for " + station);
+            if (select) Utils::println("[RETURN-PATH] Invalid RF path for " + station);
             return;
         }
 
@@ -221,6 +238,15 @@ namespace STATION_Utils {
         const uint32_t currentTime = millis();
         for (LastHeardStation& entry : lastHeardStations) {
             if (entry.station != station) continue;
+            const bool alternateObserved = entry.observedPaths.observe(result, currentTime,
+                Config.rememberStationTime * 60UL * 1000UL, select);
+            const auto& alternate = entry.observedPaths.alternative;
+            if (alternateObserved && alternate.route.valid) {
+                Utils::println("[RETURN-PATH] Observed alternative for " + station + " via " +
+                    (alternate.route.path.empty() ? String("DIRECT") : String(alternate.route.path.c_str())) +
+                    " at millis=" + String(alternate.lastSeen) + " (not selected)");
+            }
+            if (!select) return;
             entry.lastHeardTime = currentTime;
             entry.returnPath = result.path.c_str();
             entry.returnPathKnown = true;
@@ -230,7 +256,11 @@ namespace STATION_Utils {
         }
 
         const String path(result.path.c_str());
-        lastHeardStations.emplace_back(LastHeardStation{currentTime, station, path, true});
+        lastHeardStations.emplace_back(LastHeardStation{currentTime, station,
+            select ? path : String(""), select});
+        lastHeardStations.back().observedPaths.observe(result, currentTime,
+            Config.rememberStationTime * 60UL * 1000UL, select);
+        if (!select) return;
         Utils::println("[RETURN-PATH] Learned " + station + " via " +
                        (path == "" ? String("DIRECT") : path));
         Utils::showActiveStations();

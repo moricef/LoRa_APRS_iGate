@@ -68,6 +68,36 @@ bool validRelay(const std::string& token) {
 
 namespace APRS_RETURN_ROUTE {
 
+void Observations::expire(uint32_t now, uint32_t lifetime) {
+    for (Observation* observation : {&primary, &alternative}) {
+        if (observation->route.valid && uint32_t(now - observation->lastSeen) >= lifetime)
+            *observation = {};
+    }
+}
+
+bool Observations::observe(const Result& route, uint32_t now, uint32_t lifetime,
+                           bool selected) {
+    expire(now, lifetime);
+    if (!route.valid || route.traversedSelf) return false;
+    if (selected) {
+        const bool changed = primary.route.valid && upper(primary.route.path) != upper(route.path);
+        if (changed)
+            alternative = primary;
+        primary = {route, now};
+        if (alternative.route.valid && upper(alternative.route.path) == upper(route.path)) {
+            alternative = {};
+            return false;
+        }
+        return changed;
+    } else if (primary.route.valid && upper(primary.route.path) == upper(route.path)) {
+        primary.lastSeen = now;
+        return false;
+    } else {
+        alternative = {route, now};
+        return true;
+    }
+}
+
 Result derive(const std::string& packet, const std::string& ownCallsign,
               const std::string& ownDigiCallsign,
               const std::vector<std::string>& regionalAliases) {
@@ -98,8 +128,11 @@ Result derive(const std::string& packet, const std::string& ownCallsign,
         std::string token = fields[i];
         if (!token.empty() && token.back() == '*') token.pop_back();
         if (!validRelay(token)) return {};
-        if (upper(token) == own || (!ownDigi.empty() && upper(token) == ownDigi) ||
-            isInternetOnly(token)) continue;
+        if (upper(token) == own || (!ownDigi.empty() && upper(token) == ownDigi)) {
+            result.traversedSelf = true;
+            continue;
+        }
+        if (isInternetOnly(token)) continue;
         if (isAlias(token, regionalAliases)) {
             aliasConsumed = true;
             continue;
@@ -112,7 +145,10 @@ Result derive(const std::string& packet, const std::string& ownCallsign,
 
     // Relayed, but only by aliases: the digis are unknown, so this copy
     // must neither teach DIRECT nor replace a known route.
-    if (aliasConsumed && usedRelays.empty()) return {};
+    if (aliasConsumed && usedRelays.empty()) {
+        result.valid = false;
+        return result; // Preserve traversedSelf for reflected alias-only routes.
+    }
 
     for (auto it = usedRelays.rbegin(); it != usedRelays.rend(); ++it) {
         if (!result.path.empty()) result.path += ',';

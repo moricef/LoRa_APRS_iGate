@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <cstdio>
 #include <string>
 
 class String {
@@ -13,10 +14,18 @@ public:
     String(const std::string& text) : value(text) {}
     String(char character) : value(1, character) {}
     String(int number) : value(std::to_string(number)) {}
+    String(unsigned int number) : value(std::to_string(number)) {}
+    String(double number, unsigned int precision) {
+        char buffer[64];
+        std::snprintf(buffer, sizeof(buffer), "%.*f", static_cast<int>(precision), number);
+        value = buffer;
+    }
 
     unsigned int length() const { return static_cast<unsigned int>(value.size()); }
     const char* c_str() const { return value.c_str(); }
     bool isEmpty() const { return value.empty(); }
+    void reserve(unsigned int capacity) { value.reserve(capacity); }
+    void concat(const String& text) { value += text.value; }
 
     int indexOf(const String& text) const {
         auto index = value.find(text.value);

@@ -97,6 +97,60 @@ of the application; the application alone is estimated, not measured, at about
 before the first release that uses them, and before sites that will be out of
 reach receive firmware.
 
+## Field feedback, 9 December 2026
+
+Jon N7UV ran a relayed transfer on his own network and raised the points below.
+They confirm the piloted campaign above and add three elements.
+
+**Availability.** The relay does not forward frame by frame: it caches a 4 KB
+page from the controller, then forwards it to the target and repairs it. But
+during a relayed transfer the controller, the relay and the target all stay on
+the transfer profile for the whole operation, so the relay and the target both
+stop serving their users for its full length. A transfer A → B, then later
+B → C, takes about the same airtime, since every byte crosses both hops anyway,
+but C stays in service during the first half. With one image sent A → B once
+and then served by B to several neighbours, it also saves airtime.
+
+**Two uses, two methods.** Spreading a new release: each confirmed station
+becomes a source for its direct neighbours, step by step as the operator
+decides. B can serve only the image it runs, so only to stations of the same
+board variant, and only until it is updated again. Sending a special image to
+one station out of the controller's range: the existing relayed transfer.
+
+**Image depot.** A relay could also keep an image it does not run, for another
+board model, and serve it without installing it. This needs room for about
+1.8 MB. With the current 4 MB layout (two 1,920 KB application slots, 128 KB
+SPIFFS, 64 KB coredump) the only space is the relay's own inactive slot, which
+holds its own update and resume point. The TTGO variants have a microSD slot.
+The flash size of the QRP Labs LightGateway Plus is not published by QRP Labs;
+the PlatformIO board used to build it (`esp32-s3-devkitc-1`) assumes 8 MB, which
+is a development-board default, not product data. `esptool flash_id` on a
+board would settle it; if it is 8 MB, the upper 4 MB are unused today.
+
+**Rights.** Serving the bytes and authorising an update stay separate, as in
+"Two separate rights": the controller authorises one target and one image
+(SHA-256), the serving station only provides data, and activation on the target
+is still signed by the controller. When the target is out of the controller's
+range, those signed commands go through the relay, as today. Checking the
+SHA-256 alone does not authorise anything.
+
+**Delta sizes on the published OTA2.3 builds (TTGO, xdelta3 -9).** These are
+larger than the "few tens of KB" hoped for:
+
+| Change | Patch |
+|---|---:|
+| 26 November → 8 December builds | 87 KB |
+| 8 December → 9 December (one return-path function changed) | 92 KB |
+| 9 December, two-path observation added | 214 KB |
+
+The full image is 1,796 KB, 1,203 KB with zstd -19. At the bench rate of
+16 November (1,788,640 bytes in 69 minutes), and assuming the rate scales, a
+90 KB patch would take 3 to 4 minutes and a 214 KB patch about 8 minutes. Why a
+one-function change gives 92 KB is not measured; likely causes are the build
+date inside the compressed web pages, which changes the compressed stream that
+follows it, and code addresses that move. Espressif offers a delta update
+component (`esp_delta_ota`); it has not been checked with our Arduino core.
+
 ## Proposed order
 
 1. Agree the partition layout and the model limit.

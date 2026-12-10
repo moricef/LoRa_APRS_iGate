@@ -23,6 +23,7 @@
 #include <Arduino.h>
 #include <cstdint>
 #include <vector>
+#include "aprs_return_route.h"
 
 
 struct LastHeardStation {
@@ -30,6 +31,7 @@ struct LastHeardStation {
     String      station;
     String      returnPath;
     bool        returnPathKnown;
+    APRS_RETURN_ROUTE::Observations observedPaths;
 
     LastHeardStation(uint32_t heardTime, const String& stationCallsign,
                      const String& learnedPath = "", bool pathKnown = false)

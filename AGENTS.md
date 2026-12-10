@@ -33,6 +33,15 @@ compléter un champ inconnu par analogie avec un autre équipement. Après un
 flash ou une modification réseau confirmée, il doit mettre cet inventaire à
 jour.
 
+## Branche de travail
+
+Consigne de l'utilisateur, 9 décembre 2026 : la branche de travail du
+firmware est `experiment/lora-ota`, dans le worktree
+`../LoRa_APRS_iGate-ota`. Ce n'est plus `rxt`. Les corrections et évolutions
+du firmware se font sur `experiment/lora-ota`, d'où proviennent les firmwares
+publiés et installés. Ne reporter un changement sur `rxt` que sur demande
+explicite de l'utilisateur.
+
 ## Respect du périmètre demandé
 
 Quand l'utilisateur fournit un texte à lire ou à analyser, l'agent doit se

@@ -12,7 +12,7 @@ documents déplacés contiennent un lien vers leur nouvel emplacement.
 | RXT | [RXT.md](RXT.md) | Transport et comportement du firmware ; point d’entrée pour RXT |
 | Format natif : objectifs | [Français](LORA_APRS_NATIVE_FORMAT_fr.md) · [English](LORA_APRS_NATIVE_FORMAT.md) | Architecture proposée, distincte du périmètre déjà implémenté |
 | Format natif : octets | [Français](LORA_APRS_NATIVE_FRAME_DRAFT0_fr.md) · [English](LORA_APRS_NATIVE_FRAME_DRAFT0.md) | Brouillon 0 implémenté et testé ; format expérimental |
-| Routage retour des messages | [Français](REVERSE_MESSAGE_ROUTING_fr.md) · [English](REVERSE_MESSAGE_ROUTING.md) | Fonctionnement et limites du chemin retour appris |
+| Routage retour des messages | [Français](REVERSE_MESSAGE_ROUTING_fr.md) · [English](REVERSE_MESSAGE_ROUTING.md) | Chemin retour appris et observation passive expérimentale de deux chemins |
 | Doublons APRS-IS et aprs.fi | [Note de référence](APRS_IS_DUPLICATE_HANDLING_fr.md) | Règles à relire avant toute analyse de doublons |
 | Référence APRS-IS | [Markdown](APRS_IS_REFERENCE.md) · [PDF](APRS_IS_REFERENCE.pdf) | Référence complémentaire |
 | Authentification distante | [Français](REMOTE_CONTROL_AUTH_DRAFT_FR.md) · [English](REMOTE_CONTROL_AUTH_DRAFT.md) | Protocole, commandes RXT signées, sauvegarde ; correction OTA du 8 décembre : commandes sans digi et date de build par radio ; guide opérateur Graywolf distinct |
@@ -35,7 +35,7 @@ Les tailles avec RXT sont des estimations distinctes des essais de codec.
 
 [Mises à jour par LoRa : approche combinée](proposals/LORA_OTA_COMBINED.md) · [PDF](proposals/LORA_OTA_COMBINED.pdf)
 (en anglais) : transport par pages testé, différentiel, disposition de la flash,
-campagnes automatiques ou pilotées. Proposition, pas une décision.
+campagnes automatiques ou pilotées ; complément du 9 décembre 2026 (retours de Jon N7UV : disponibilité des stations, propagation par voisins, dépôt d'images, tailles de delta mesurées sur OTA2.3). Proposition, pas une décision.
 
 [OTA LoRa expérimental](proposals/LORA_OTA_BENCH_fr.md) : banc autonome,
 puis intégration iGate avec armement radio, confirmation du démarrage
