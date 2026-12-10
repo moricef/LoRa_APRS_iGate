@@ -119,7 +119,10 @@ int main() {
         assert(e.begin(serving,t.self,t.nonce,size,0,20000));
         e.tick(now,io);assert(e.state==ServeEngine::FAILED && e.failure==ServeEngine::READ);
         io.failRead=false;assert(e.begin(serving,t.self,t.nonce,size,0,20000));
-        e.tick(now,io);e.stop();assert(e.state==ServeEngine::FAILED && e.failure==ServeEngine::STOPPED);
+        e.tick(now,io);e.stop();assert(e.state==ServeEngine::RETURNING && e.active());
+        unsigned before=t.returned;run(e,io,t,now);
+        assert(e.state==ServeEngine::FAILED && e.failure==ServeEngine::STOPPED && t.returned==before+1);
+        assert(t.pages.state==RECEIVING); // progress kept for a later resume
         const uint8_t zero[8]{};assert(!e.begin(serving,t.self,zero,size,0,20000));
     }
     puts("serve engine: repairs, resume, unauthorised source, SHA refusal, read failure and stop passed");

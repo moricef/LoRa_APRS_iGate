@@ -30,7 +30,7 @@ struct ServeEngine {
     uint32_t total=0,position=0,length=0,mask=0,missing=0,lastWritten=0;
     uint32_t timeoutMs=20000,waitUntil=0,repairs=0;
     unsigned nextIndex=0,attempt=0,tries=0;
-    bool waiting=false;
+    bool waiting=false,stopping=false;
 
     // start: the durable offset the target reported for this manifest.
     bool begin(const uint8_t ownAddress[8],const uint8_t targetAddress[8],const uint8_t sessionNonce[8],
@@ -40,11 +40,18 @@ struct ServeEngine {
         if(!imageSize || start>imageSize || (start!=imageSize && start%PAGE_BYTES) ||
            !ownAddress[0] || !targetAddress[0] || !memcmp(sessionNonce,zero,8) || !replyTimeoutMs)return false;
         memcpy(self,ownAddress,8);memcpy(target,targetAddress,8);memcpy(nonce,sessionNonce,8);
-        total=imageSize;position=start;timeoutMs=replyTimeoutMs;repairs=0;failure=NONE;
+        total=imageSize;position=start;timeoutMs=replyTimeoutMs;repairs=0;failure=NONE;stopping=false;
         if(position==total)enter(FINISHING);else openPage();
         return true;
     }
-    void stop() {if(state!=IDLE && state!=DONE && state!=FAILED)fail(STOPPED);}
+    // Controller order or local session end: tell the target to leave the
+    // transfer profile, then end as STOPPED. Its durable progress is kept.
+    void stop() {
+        if(!active() || stopping)return;
+        stopping=true;
+        if(state==RETURNING)return;
+        enter(RETURNING);
+    }
     bool active() const {return state!=IDLE && state!=DONE && state!=FAILED;}
 
     void tick(uint32_t now,ServeIo& io) {
@@ -75,7 +82,7 @@ struct ServeEngine {
         waiting=false;
         unsigned limit=state==QUERYING?QUERY_TRIES:state==FINISHING?FINISH_TRIES:RETURN_TRIES;
         if(tries<limit)return; // resend on the next tick
-        if(state==RETURNING)state=DONE; // the target's profile lease expires on its own
+        if(state==RETURNING)finishReturn(); // the target's profile lease expires on its own
         else fail(NO_REPLY);
     }
 
@@ -104,7 +111,7 @@ struct ServeEngine {
             if(status!=OK || written!=total) {fail(FINISH_REFUSED);return;}
             enter(RETURNING);
         } else if(state==RETURNING && op==SERVED_RETURN_NORMAL) {
-            waiting=false;state=DONE;
+            waiting=false;finishReturn();
         }
     }
 
@@ -116,6 +123,7 @@ private:
         missing=mask;attempt=0;nextIndex=0;state=SENDING;waiting=false;tries=0;
     }
     void enter(State next) {state=next;waiting=false;tries=0;}
+    void finishReturn() {if(stopping)fail(STOPPED);else state=DONE;}
     void fail(Failure why) {failure=why;state=FAILED;waiting=false;}
     bool sendFrame(ServeIo& io,uint8_t op,uint32_t offset,const uint8_t* body,size_t size) {
         uint8_t f[255]{};

@@ -49,7 +49,7 @@ static_assert(RETURN_NORMAL==labota::SERVED_RETURN_NORMAL,"served RETURN_NORMAL 
 labota::ServeSource serveSource;
 // This station serving its own running image to a neighbour (SERVE, signed
 // by the controller in this station's session).
-constexpr uint8_t SERVE=37,SERVE_STATUS=38;
+constexpr uint8_t SERVE=37,SERVE_STATUS=38,SERVE_STOP=39;
 labota::ServeEngine server;
 struct PartitionServeIo : labota::ServeIo {
     const esp_partition_t* part=nullptr;
@@ -723,6 +723,7 @@ bool handle(const uint8_t* f,size_t n) {
     }
 #endif
     else if(op==SERVE_STATUS)result=body?FORMAT:labota::OK;
+    else if(op==SERVE_STOP) {result=body?FORMAT:labota::OK;if(!body)server.stop();}
     else if(op==SERVE) {
         // target 8, target session nonce 8, size 4, SHA-256 32, board 4,
         // target's durable offset 4, reply timeout in ms 4.
