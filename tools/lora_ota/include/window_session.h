@@ -15,11 +15,17 @@ struct WindowManifest {
     uint8_t sha[32]{};
     uint8_t coding=PLAIN;
     uint32_t imageSize=0;
+    uint32_t board=BOARD; // board the image is built for
     uint32_t decodedSize() const {return coding==PLAIN?size:imageSize;}
     bool same(const WindowManifest& other) const {
-        return size==other.size && !memcmp(sha,other.sha,32) && coding==other.coding && decodedSize()==other.decodedSize();
+        return size==other.size && !memcmp(sha,other.sha,32) && coding==other.coding &&
+            decodedSize()==other.decodedSize() && board==other.board;
     }
 };
+// Boards with an OTA build: TTGO LoRa32 V2.1, Heltec V3.2, QRP Labs LightGateway Plus.
+inline bool knownBoard(uint32_t board) {
+    return board==0x54474732 || board==0x484C5633 || board==0x51524C50;
+}
 struct WindowStore {
     virtual ~WindowStore()=default;
     virtual uint32_t capacity() const=0;
@@ -40,7 +46,8 @@ struct WindowSession {
     WindowBits bits;
     WindowGeometry geometry;
     uint8_t buffer[PAGE_BYTES]{};
-    explicit WindowSession(WindowStore& s):store(s) {}
+    bool depot=false; // receives into an image depot: any known board, never activated
+    explicit WindowSession(WindowStore& s,bool depotSession=false):store(s),depot(depotSession) {}
     static uint32_t mask(uint32_t bytes) {
         uint32_t count=(bytes+WINDOW_CHUNK-1)/WINDOW_CHUNK;
         return count>=32?UINT32_MAX:count?(uint32_t(1)<<count)-1:0;
@@ -54,8 +61,11 @@ struct WindowSession {
     }
     Status start(const uint8_t* data,size_t n) {
         WindowGeometry wantedGeometry;
-        if(!WindowGeometry::fromManifest(data,n,wantedGeometry) || get32(data+36)!=BOARD)return FORMAT;
-        WindowManifest wanted;wanted.size=get32(data);memcpy(wanted.sha,data+4,32);
+        if(!WindowGeometry::fromManifest(data,n,wantedGeometry))return FORMAT;
+        // An image depot keeps images for other boards, uncompressed only.
+        const uint32_t board=get32(data+36);
+        if(depot ? !knownBoard(board) || n==47 : board!=BOARD)return FORMAT;
+        WindowManifest wanted;wanted.size=get32(data);memcpy(wanted.sha,data+4,32);wanted.board=board;
         if(n==47) {
             wanted.coding=data[42];wanted.imageSize=get32(data+43);
             if(wanted.coding!=WindowManifest::DEFLATE_PAGES || !wanted.imageSize ||
