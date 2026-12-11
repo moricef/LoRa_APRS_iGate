@@ -22,6 +22,7 @@
 #include "window_flash_store.h"
 #include "serve_source.h"
 #include "serve_engine.h"
+#include "depot_flash.h"
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
 #include "hal/usb_serial_jtag_ll.h"
 #endif
@@ -49,7 +50,7 @@ static_assert(RETURN_NORMAL==labota::SERVED_RETURN_NORMAL,"served RETURN_NORMAL 
 labota::ServeSource serveSource;
 // This station serving its own running image to a neighbour (SERVE, signed
 // by the controller in this station's session).
-constexpr uint8_t SERVE=37,SERVE_STATUS=38,SERVE_STOP=39,RESTART=40;
+constexpr uint8_t SERVE=37,SERVE_STATUS=38,SERVE_STOP=39,RESTART=40,DEPOT_SELECT=41,DEPOT_STATUS=42;
 labota::ServeEngine server;
 struct PartitionServeIo : labota::ServeIo {
     const esp_partition_t* part=nullptr;
@@ -87,6 +88,11 @@ public:
 Session session(storage);
 WindowFlashStore pageStorage;
 WindowSession pages(pageStorage);
+// Image depot of 8 MB boards: a second window session writing to a depot slot.
+EspDepot depotIo;
+WindowDepotStore depotStorage(depotIo);
+WindowSession depotPages(depotStorage,true);
+WindowSession* win=&pages; // session the window operations address
 #ifdef RFOTA_DIAGNOSTICS
 uint32_t dropWindowOnce=0;
 #endif
@@ -102,7 +108,7 @@ bool bridgeOn=false;int bridgeIndex=-1;uint32_t bridgeLast=0;
 RadioProfile bridgeProfiles[2]={{434100000,125000,12,5,2},{434500000,500000,7,5,2}};
 constexpr uint32_t BRIDGE_IDLE_MS=300000;
 bool nodeTransferActive() {
-    return armed||pending||profile.mode!=ProfileLease::NORMAL||session.state!=IDLE||pages.state!=IDLE||RF_ROUTE::busy();
+    return armed||pending||profile.mode!=ProfileLease::NORMAL||session.state!=IDLE||pages.state!=IDLE||depotPages.state!=IDLE||RF_ROUTE::busy();
 }
 bool bridgeApply(int index) {
     bool ok=!nodeTransferActive() && LoRa_Utils::setBridgeProfile(bridgeProfiles[index]);
@@ -218,7 +224,7 @@ void reply(const uint8_t* request,Status result) {
 #ifdef RFOTA_DIAGNOSTICS
     windowOp=windowOp || request[4]==24 || request[4]==26;
 #endif
-    frame[35]=request[4];frame[36]=result;put32(frame+37,windowOp?pages.written:session.written);
+    frame[35]=request[4];frame[36]=result;put32(frame+37,windowOp?win->written:session.written);
 #ifdef RFOTA_DIAGNOSTICS
     if(request[4]==24) {
         frame[41]=pageStorage.cutPaused?1:0;put32(frame+42,pageStorage.cutOffset);
@@ -231,8 +237,8 @@ void reply(const uint8_t* request,Status result) {
     }
 #endif
     if(request[4]==WINDOW_START || request[4]==WINDOW_QUERY) {
-        unsigned width=pages.geometry.bitmapBytes();
-        pages.bitmap(get32(request+13)).encode(frame+41,width);frame[18]=6+width;uint8_t digest[32];
+        unsigned width=win->geometry.bitmapBytes();
+        win->bitmap(get32(request+13)).encode(frame+41,width);frame[18]=6+width;uint8_t digest[32];
         if(REMOTE_AUTH::otaTag(frame,41+width,digest)) {
             memcpy(frame+41+width,digest,16);LoRa_Utils::sendOtaFrame(frame,57+width);
         }
@@ -246,6 +252,14 @@ void reply(const uint8_t* request,Status result) {
         esp_ota_get_partition_description(esp_ota_get_running_partition(),&description);
         memcpy(frame+65,description.app_elf_sha256,32);frame[18]=62;uint8_t digest[32];
         if(REMOTE_AUTH::otaTag(frame,97,digest)) {memcpy(frame+97,digest,16);LoRa_Utils::sendOtaFrame(frame,113);}
+        return;
+    }
+    if(request[4]==DEPOT_STATUS) {
+        frame[41]=depotIo.available?1:0;DepotIndex index;
+        if(!depotIo.available || !depotIo.loadIndex(index))index={};
+        index.encode(frame+42);frame[18]=uint8_t(7+DepotIndex::BYTES);uint8_t digest[32];
+        const size_t n=42+DepotIndex::BYTES;
+        if(REMOTE_AUTH::otaTag(frame,n,digest)) {memcpy(frame+n,digest,16);LoRa_Utils::sendOtaFrame(frame,n+16);}
         return;
     }
     if(request[4]==SERVE_STATUS) {
@@ -283,6 +297,7 @@ void reply(const uint8_t* request,Status result) {
 void cancel() {
     session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();server.stop();
     pages.suspend(); // retain the durable checkpoint for a fresh authenticated session
+    depotPages.suspend();win=&pages;
     if(profile.mode!=ProfileLease::NORMAL)LoRa_Utils::setOtaFastProfile(false);
     profile.reset();
 }
@@ -398,6 +413,7 @@ void earlyBoot() {
 }
 void begin() {
     radioReady=true;statsBootId=esp_random();
+    if(depotIo.begin())Serial.println("[RFOTA] Image depot: 2 slots of 2 MB above 4 MB");
     Serial.printf("[RFOTA] Ready version=%s running=%s pending=%u\n",versionNumber.c_str(),esp_ota_get_running_partition()->label,unsigned(pending.load()));
 }
 bool busy() {return armed||pending||profile.mode!=ProfileLease::NORMAL||bridgeOn||rendezvous.phase!=Rendezvous::SERVICE;}
@@ -520,7 +536,7 @@ bool handleAprsControl(const String& packet) {
     } else if(pending || RF_ROUTE::busy())answer="OTA BUSY";
     else if(command.kind==AprsOtaCommand::NORMAL) {
         answer="OTA RETURN NORMAL";returnNormal=true;
-    } else if(armed || profile.mode!=ProfileLease::NORMAL || session.state!=IDLE || pages.state!=IDLE)
+    } else if(armed || profile.mode!=ProfileLease::NORMAL || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE)
         answer="OTA BUSY";
     else if(command.kind==AprsOtaCommand::RELAY || command.kind==AprsOtaCommand::VIA ||
             command.kind==AprsOtaCommand::ROUTE_OFF) {
@@ -596,6 +612,18 @@ void tick() {
     }
     serialCommands();
 }
+// The image to serve: the running application, or a complete depot slot.
+const esp_partition_t* servedImage(const uint8_t sha[32],uint32_t size,uint32_t board) {
+    uint8_t actual[32];
+    const esp_partition_t* running=esp_ota_get_running_partition();
+    if(board==labota::BOARD && size && size<=running->size && hashPartition(running,size,actual) && !memcmp(actual,sha,32))
+        return running;
+    DepotIndex index;
+    if(!depotIo.available || !depotIo.loadIndex(index))return nullptr;
+    int slot=index.find(sha,size);
+    if(slot<0 || index.slots[slot].board!=board)return nullptr;
+    return depotIo.partition(unsigned(slot));
+}
 bool servedFrame(const uint8_t* f,size_t n) {
     return armed && n>=35 && address(f+27,Config.callsign) && serveSource.accepts(f,n,nonce);
 }
@@ -631,7 +659,7 @@ bool handle(const uint8_t* f,size_t n) {
     if(op==RENDEZVOUS || op==MAINTAIN || op==RELEASE) {
         Status result=ORDER;
         if(op==RENDEZVOUS && !pending && body==19 && offset==0 &&
-           !RF_ROUTE::busy() && session.state==IDLE && pages.state==IDLE &&
+           !RF_ROUTE::busy() && session.state==IDLE && pages.state==IDLE && depotPages.state==IDLE &&
            profile.mode==ProfileLease::NORMAL && rendezvous.phase==Rendezvous::SERVICE) {
             auto selected=RadioProfile::decode(f+35);
             char recipient[9]{};memcpy(recipient,f+46,8);
@@ -665,7 +693,7 @@ bool handle(const uint8_t* f,size_t n) {
     if(op==RESTART)result=body||offset?FORMAT:labota::OK;
     else if(op==PREPARE_FAST) {
         FastProfileRequest candidate;
-        if(pending || session.state!=IDLE || pages.state!=IDLE ||
+        if(pending || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE ||
            !FastProfileRequest::decode(f+35,body,candidate) ||
            (candidate.custom && !LoRa_Utils::otaProfileSupported(candidate.radio)))result=FORMAT;
         else {
@@ -724,37 +752,43 @@ bool handle(const uint8_t* f,size_t n) {
             pageStorage.verifySample(pages.manifest)?labota::OK:VERIFY;
     }
 #endif
-    else if(op==SERVE_STATUS)result=body?FORMAT:labota::OK;
+    else if(op==SERVE_STATUS || op==DEPOT_STATUS)result=body?FORMAT:labota::OK;
+    else if(op==DEPOT_SELECT) {
+        // Next manifest goes to a depot slot (0 or 1) instead of the inactive
+        // application slot; 255 returns to the application slot.
+        if(body!=1 || offset)result=FORMAT;
+        else if(session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE)result=labota::BUSY;
+        else if(f[35]==255) {win=&pages;result=labota::OK;}
+        else if(!depotIo.available || !depotStorage.select(f[35]))result=ORDER;
+        else {win=&depotPages;result=labota::OK;}
+    }
     else if(op==SERVE_STOP) {result=body?FORMAT:labota::OK;if(!body)server.stop();}
     else if(op==SERVE) {
         // target 8, target session nonce 8, size 4, SHA-256 32, board 4,
-        // target's durable offset 4, reply timeout in ms 4.
-        uint8_t actual[32];
-        const esp_partition_t* running=esp_ota_get_running_partition();
+        // target's durable offset 4, reply timeout in ms 4. The image may be
+        // the running application or a complete depot slot.
         uint32_t size=get32(f+51);
         if(body!=64 || offset)result=FORMAT;
-        else if(server.active() || session.state!=IDLE || pages.state!=IDLE || RF_ROUTE::busy())result=labota::BUSY;
-        else if(get32(f+87)!=labota::BOARD || !size || size>running->size ||
-                !hashPartition(running,size,actual) || memcmp(actual,f+55,32))result=VERIFY;
+        else if(server.active() || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE || RF_ROUTE::busy())result=labota::BUSY;
+        else if(!(serverIo.part=servedImage(f+55,size,get32(f+87))))result=VERIFY;
         else {
             // Same rule as a relay: a station sharing the target's callsign
             // is known to it by its tactical name.
             String name=Config.callsign;
             if(address(f+35,name) && !Config.tacticalCallsign.isEmpty())name=Config.tacticalCallsign;
             uint8_t self[8]{};memcpy(self,name.c_str(),std::min(size_t(8),size_t(name.length())));
-            serverIo.part=running;
             result=server.begin(self,f+35,f+43,size,get32(f+91),get32(f+95))?labota::OK:FORMAT;
             if(result==labota::OK)Serial.printf("[RFOTA] Serving %lu bytes from %lu\n",(unsigned long)size,(unsigned long)get32(f+91));
         }
     }
     else if(op==labota::SERVE_SOURCE) {
         // Signed by the controller, after the signed manifest of this session.
-        result=offset || pages.state==IDLE || !pages.manifest.size?ORDER:
+        result=offset || win->state==IDLE || !win->manifest.size?ORDER:
             serveSource.set(f+35,body)?labota::OK:FORMAT;
     }
     else if(op==WINDOW_START) {
         serveSource.clear(); // a new manifest needs a new serving authorisation
-        result=offset || session.state!=IDLE?ORDER:pages.start(f+35,body);
+        result=offset || session.state!=IDLE?ORDER:win->start(f+35,body);
     }
     else if(op==WINDOW_DATA) {
 #ifdef RFOTA_DIAGNOSTICS
@@ -763,23 +797,23 @@ bool handle(const uint8_t* f,size_t n) {
         uint32_t bit=index<32?uint32_t(1)<<index:0;
         if(dropWindowOnce&bit) {dropWindowOnce&=~bit;return true;}
 #endif
-        result=pages.data(offset,f+35,body);
+        result=win->data(offset,f+35,body);
     }
     else if(op==WINDOW_QUERY) {
-        result=body==pages.geometry.bitmapBytes() && pages.state!=IDLE && offset%PAGE_BYTES==0 && offset<pages.manifest.size &&
-            WindowBits::decode(f+35,body)==pages.geometry.mask(pages.pageSize(offset))?labota::OK:FORMAT;
+        result=body==win->geometry.bitmapBytes() && win->state!=IDLE && offset%PAGE_BYTES==0 && offset<win->manifest.size &&
+            WindowBits::decode(f+35,body)==win->geometry.mask(win->pageSize(offset))?labota::OK:FORMAT;
 #ifdef RFOTA_DIAGNOSTICS
         if(result==labota::OK && pageStorage.cutPaused)result=labota::BUSY;
 #endif
     }
-    else if(op==WINDOW_FINISH)result=body || offset!=pages.manifest.size?FORMAT:pages.finish();
-    else if(op==WINDOW_ACTIVATE)result=body || offset!=pages.manifest.size?FORMAT:
+    else if(op==WINDOW_FINISH)result=body || offset!=win->manifest.size?FORMAT:win->finish();
+    else if(op==WINDOW_ACTIVATE)result=win!=&pages?ORDER:body || offset!=pages.manifest.size?FORMAT:
         markRadioActivation()?pages.activate():STORAGE;
     else if(op==START) {
         WindowManifest saved;uint32_t committed;
         result=pages.state!=IDLE || pageStorage.load(saved,committed)?labota::BUSY:session.accept(op,offset,f+35,body);
     }
-    else if(op==ABORT && !body)result=pages.discard();
+    else if(op==ABORT && !body)result=win->discard();
     else result=session.accept(op,offset,f+35,body);
     // A burst carries no per-block ACK. Its bitmap query reports all holes.
     if(op==WINDOW_DATA)return true;
@@ -792,7 +826,7 @@ bool handle(const uint8_t* f,size_t n) {
         // Window operations report the page position and the durable bytes.
         bool windowOp=op>=WINDOW_START && op<=WINDOW_ACTIVATE;
         Serial.printf("[RFOTA] op=%u status=%u request=%lu written=%lu%s\n",op,result,(unsigned long)offset,
-            (unsigned long)(windowOp?pages.written:session.written),served?" served":"");
+            (unsigned long)(windowOp?win->written:session.written),served?" served":"");
     }
     return true;
 }
