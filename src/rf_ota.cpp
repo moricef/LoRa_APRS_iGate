@@ -754,12 +754,15 @@ bool handle(const uint8_t* f,size_t n) {
 #endif
     else if(op==SERVE_STATUS || op==DEPOT_STATUS)result=body?FORMAT:labota::OK;
     else if(op==DEPOT_SELECT) {
-        // Next manifest goes to a depot slot (0 or 1) instead of the inactive
-        // application slot; 255 returns to the application slot.
+        // Next manifest goes to a depot slot (0 or 1, +0x80 to discard its
+        // resume point) instead of the inactive application slot; 255 returns
+        // to the application slot.
         if(body!=1 || offset)result=FORMAT;
         else if(session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE)result=labota::BUSY;
         else if(f[35]==255) {win=&pages;result=labota::OK;}
-        else if(!depotIo.available || !depotStorage.select(f[35]))result=ORDER;
+        else if(!depotIo.available || !depotStorage.select(f[35]&0x7f))result=ORDER;
+        // Bit 7: discard this slot's resume point first, like ABORT for the application slot.
+        else if((f[35]&0x80) && !depotStorage.discard())result=STORAGE;
         else {win=&depotPages;result=labota::OK;}
     }
     else if(op==SERVE_STOP) {result=body?FORMAT:labota::OK;if(!body)server.stop();}
