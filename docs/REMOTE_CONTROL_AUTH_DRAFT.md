@@ -120,6 +120,48 @@ accepted, and be authenticated if the controller is to rely on it. Reply
 authentication and persistence of the last result require a separate design
 decision; neither is supplied by the ordinary APRS ACK.
 
+### Counter resynchronisation (`RCC`) — 13 December 2026
+
+A controller that lost its counter (database lost, new key entry) would send
+counters the iGate already accepted, and the iGate silently ignores them. The
+iGate therefore reports its highest accepted counter to its authorised
+controller, in one authenticated answer:
+
+```text
+RCC <highest accepted counter, base 36> <nonce> <tag>
+```
+
+The tag is HMAC-SHA-256 under the command key over the ASCII domain
+`LORA-APRS-RCC`, a version byte `1`, then the controller Callsign-SSID, the
+iGate `Config.callsign` and the nonce, each as a 2-byte big-endian length and
+its bytes, and the counter as 8 big-endian bytes; truncated to 12 bytes and
+Base64URL-encoded without padding (16 characters), like command tags. The
+` *xy*` marker that ends every iGate answer is not part of it.
+
+The answer is sent in two cases:
+
+- to the unsigned query `?RCC <nonce>` (nonce: 1 to 13 characters `0-9A-Z`),
+  only when a key is installed, the sender is the authorised controller, and
+  the query does not come from APRS-IS while commands are RF-only;
+- unprompted, when a signed command (ordinary or `OTA=`) arrives with a
+  counter at least 64 below the highest accepted one. Such a command is not
+  run; the nonce is its counter, in base 36. A retry inside the replay window
+  stays a silent duplicate.
+
+The controller accepts an answer only if the tag verifies and the nonce is one
+it sent, and it only ever raises its counter. A replayed genuine answer can
+therefore only report a counter the iGate really reached, which changes
+nothing; a forged high counter is rejected by the tag. After an unprompted
+answer, the controller may sign the refused command again with a new counter:
+it was not run. It must not resend a command merely because no reply arrived.
+
+Implementation: `REMOTE_AUTH::counterAnswer` (`src/remote_auth.cpp`), called
+from `src/query_utils.cpp` and, for `OTA=` commands, from `src/rf_ota.cpp`.
+Graywolf `rxt-af58bd56` implements the controller side. Verified over RF on
+13 December 2026 with a TTGO: `?RCC` answered with the iGate's counter, and a
+command refused at counter 2 against an iGate at 101, answered, then run once
+at counter 102.
+
 ## Deployment and compatibility
 
 - Provision secrets through a trusted local/admin path, not in a plaintext RF
