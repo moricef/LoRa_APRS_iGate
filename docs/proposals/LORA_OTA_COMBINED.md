@@ -1,23 +1,46 @@
 ---
 title: "Firmware updates over LoRa — a combined approach"
-subtitle: "Proposal for discussion, 7 November 2026"
+subtitle: "Proposal of 7 November 2026, status updated 13 December 2026"
 lang: en
 geometry: margin=2cm
 ---
 
 ## Summary
 
-Three directions are on the table: a tested page transfer through a relay, delta
-updates with a split firmware layout, and campaigns run either automatically or
-step by step by an operator. They do not compete. They are layers of one
-system, built on the same target behaviour: check a signed package, accept a
-signed profile switch, receive, verify, activate, confirm.
+Page transfer through a relay and operator-led updates between direct
+neighbours are available. An 8 MB station can also store and serve an image
+for another board model. Delta updates, progress reports on the normal APRS
+profile during a served transfer, and automatic campaigns remain planned.
 
-One decision cannot wait: the partition table. It cannot be changed over the
-air, so the layout installed at the next site visits is the layout those sites
-keep.
+The next design decision is the partition table. The current radio update
+mechanism cannot change it, so sites will keep their installed layout until
+the next local reflash.
 
-## What is tested today
+## Implemented by 13 December 2026
+
+- **Served updates.** Graywolf's **Served by** option lets the operator select
+  a station to serve its running image to a direct neighbour of the same
+  board variant. The operator chooses each hop.
+- **Image depot.** Supported 8 MB boards use the upper 4 MiB of flash with
+  the current partition table. They can store and serve an image for a
+  different board model without installing it. A bench trial on 13 December
+  verified an image served from a Heltec V3.2 depot to a TTGO LoRa32 V2.1,
+  including the target's SHA-256 check, radio activation and boot
+  confirmation. The trial covered this direct link.
+- **Authorisation.** The serving station supplies the bytes. Graywolf
+  authorises the target and the image by SHA-256 and signs activation.
+  The operator-signed package manifest remains a separate item in the plan.
+- **Additional command features.** Signed restart is available. The
+  [Graywolf pre-release](https://github.com/moricef/graywolf/releases/tag/rxt-af58bd56)
+  persists command counters per key and can resynchronise with stations
+  running the [13 December firmware](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.3-20261213).
+
+Served transfers currently require a direct RF link between the serving
+station and the target. The original controller-to-target transfer still
+supports a relay. The 4 MB TTGO has no image depot with the current layout.
+Its microSD slot remains an option to investigate.
+
+## Earlier bench results for relayed transfers
 
 Bench, TTGO LoRa32 V2.1 with SX1278, controller → one relay → target, same site.
 
@@ -31,8 +54,8 @@ Bench, TTGO LoRa32 V2.1 with SX1278, controller → one relay → target, same s
 | Image installed locally (web page or USB) accepted at boot; radio-activated images still wait for the radio confirmation | Validated on the relay board |
 | Compressed pages: each 4 KB page deflated on its own, decoded on the target before writing | 64 KB sample through the relay, decoded SHA-256 verified on the target; full image 27% smaller (1,298,854 instead of 1,778,688 bytes) |
 
-Not tested: activation of a compressed image, ESP32-S3 / SX1262 builds (they
-compile), more than one relay, range, a busy APRS channel.
+This bench series left compressed-image activation, ESP32-S3 / SX1262 relayed
+transfers, multiple relays, range and operation on a busy APRS channel untested.
 
 ## Layers of the combined approach
 
@@ -41,7 +64,7 @@ compile), more than one relay, range, a busy APRS channel.
 | Transport to one station | The page transfer above | Tested on the bench |
 | Payload | Delta (detools/bsdiff, then xz with an 8 KB dictionary) for the application; codec and model sent whole; compressed pages as the fallback for a complete image | Delta sizes measured on real builds; not run on a board |
 | Firmware layout | Application, model and codec in separate partitions, each with an A and a B copy | To be agreed |
-| Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | To be designed |
+| Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | Served updates use controller authorisation today; package signatures and key management remain open |
 | Several stations at once | Broadcast with forward error correction, beside the acknowledged transfer | Later |
 
 ### Measured patch sizes
@@ -59,16 +82,13 @@ keeps format changes small.
 
 ## Two ways to run a campaign
 
-Both use the same firmware. Only the sender of the commands changes.
+**Piloted.** Available for direct neighbours. The operator updates a first
+digipeater, then tells it to serve a station it hears well. The planned
+progress, repair and error reports will let the serving digipeater report
+back on the normal profile during the transfer and free the controller's
+radio for other traffic.
 
-**Piloted.** The operator updates a first digipeater, then tells it to serve a
-station it hears well and the operator does not. During the transfer the
-serving digipeater returns briefly to the normal profile to report progress,
-repairs and errors. The operator decides each next step. When both stations
-use the same board, the serving digipeater can send its own confirmed image
-from its running partition, with no extra storage.
-
-**Automatic.** An iGate fed by MQTT or Wi-Fi receives a signed package and a
+**Automatic (proposed).** An iGate fed by MQTT or Wi-Fi receives a signed package and a
 campaign: stations, time windows, and SNR thresholds taken from RXT tuples and
 the neighbour table (SF7, SF9 or SF10 depending on the link). It proceeds on
 its own and reports.
@@ -83,10 +103,9 @@ Safeguards for automatic campaigns:
 
 ### Two separate rights
 
-Providing a package (signed by the operator) and requesting a profile switch
-(authorised distributors) are separate. A digipeater or an iGate can then serve
-an image without holding the target's secret, and without being able to
-produce one.
+The proposed package signature and permission to request a profile switch
+are separate. The serving station already needs no target command key to
+serve the image that the controller has authorised.
 
 ## The partition table
 
@@ -152,15 +171,30 @@ date inside the compressed web pages, which changes the compressed stream that
 follows it, and code addresses that move. Espressif offers a delta update
 component (`esp_delta_ota`); it has not been checked with our Arduino core.
 
-## Proposed order
+### Identifying the delta base
 
-1. Agree the partition layout and the model limit.
-2. Signed package manifest; `HELLO` reports the SHA-256 of the running
-   application, so a delta can check its base.
-3. Delta applied in order into the inactive slot, on the page transport, with
-   resume by patch position.
-4. Piloted store-and-forward, with status reports on the normal profile.
-5. Broadcast with forward error correction, and automatic campaigns.
+In the development build, the existing `HELLO` and `GET_STATUS` replies
+report the SHA-256 of the running application file after local or radio
+installation. An all-zero digest means the image is unknown. A host
+simulation checked both slots for all three builds with Graywolf's decoder.
+
+On 13 December, after a USB install on a Heltec V3.2, Graywolf received an
+authenticated `HELLO` reply over LoRa. Its SHA-256 matched both the application
+file and the image read back over USB. The check sent no firmware.
+
+## Remaining work, in the proposed order
+
+1. Agree the partition layout and the maximum model size for each board.
+   The design needs room for delta updates and a larger image depot.
+2. Repeat the radio check after an over-the-air install and on the other boards.
+   Define the operator-signed package manifest and check the delta base
+   against the running image before applying a patch.
+3. Apply the delta in order into the inactive slot over the page transport,
+   with resume by patch position. Evaluate `esp_delta_ota` with the Arduino
+   core and verify the resulting image on hardware.
+4. Add progress, repair and error reports on the normal profile during served
+   transfers so the controller can leave the transfer profile.
+5. Add broadcast with forward error correction and automatic campaigns.
 
 ## Open points
 

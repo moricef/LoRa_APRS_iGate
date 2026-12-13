@@ -5,6 +5,7 @@
 #include <Preferences.h>
 #include <WiFi.h>
 #include "network_manager.h"
+#include <esp_image_format.h>
 #include <esp_ota_ops.h>
 #include <esp_task_wdt.h>
 #include <esp_system.h>
@@ -205,6 +206,27 @@ bool runningManifest(uint8_t sha[32],uint32_t& bytes) {
         p.getBytes("sha",sha,32)==32;
     bytes=p.getUInt("size",0);p.end();return ok && bytes;
 }
+
+// USB and web installs can replace the app at the same address as an old
+// radio candidate. Only CONFIRM should rely on that candidate's manifest.
+void copyRunningImageSha(const esp_partition_t* running, uint8_t* out) {
+    // The running image changes only on reboot. Cache successful reads in RAM.
+    static uint8_t digest[32];
+    static bool valid = false;
+    if (!valid) {
+        const esp_partition_pos_t position{running->address, running->size};
+        esp_image_metadata_t metadata{};
+        metadata.start_addr = running->address;
+        // Graywolf hashes the whole firmware.bin, including the ESP image's
+        // appended digest, but excluding unused space in the partition.
+        valid = esp_image_verify(ESP_IMAGE_VERIFY, &position, &metadata) == ESP_OK &&
+                metadata.image_len > 0 &&
+                hashPartition(running, metadata.image_len, digest);
+    }
+    if (valid) memcpy(out, digest, sizeof digest);
+    else memset(out, 0, sizeof digest); // Unknown image, retry on the next reply.
+}
+
 bool radioStateReply(const uint8_t* request,Status result) {
     uint8_t f[88]{};memcpy(f,"\x3c\xff\x7e\x02",4);f[4]=128;
     memcpy(f+5,request+5,12);f[18]=37;
@@ -285,11 +307,12 @@ void reply(const uint8_t* request,Status result) {
         return;
     }
     frame[41]=pending?1:0;
-    put32(frame+42,esp_ota_get_running_partition()->address);
+    const esp_partition_t* running = esp_ota_get_running_partition();
+    put32(frame+42,running->address);
     put32(frame+46,esp_ota_get_boot_partition()->address);
     size_t vl=std::min(size_t(versionNumber.length()),size_t(40));frame[50]=uint8_t(vl);
     memcpy(frame+51,versionNumber.c_str(),vl);
-    uint32_t bytes=0;runningManifest(frame+51+vl,bytes);
+    copyRunningImageSha(running, frame + 51 + vl);
     size_t len=51+vl+32;size_t body=len-35;frame[17]=uint8_t(body>>8);frame[18]=uint8_t(body);
     uint8_t digest[32];if(!REMOTE_AUTH::otaTag(frame,len,digest))return;
     memcpy(frame+len,digest,16);LoRa_Utils::sendOtaFrame(frame,len+16);

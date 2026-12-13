@@ -192,11 +192,21 @@ manifeste enregistré lors de l'activation précédente. L'API ESP32
 vérifie aussi l'image avant de la sélectionner.
 
 Le corps d'un ACK DATA contient l'opération, le statut et l'offset
-suivant, soit six octets. Pour les autres ACK, il ajoute le drapeau
-pending, les adresses de partition active et sélectionnée, la longueur
-et le texte de version, puis le SHA-256 du manifeste associé à l'image
-active, ou des zéros si aucun manifeste ne lui est associé. Le statut
-ne constitue pas une attestation de sécurité du code exécuté.
+suivant, soit six octets. Les ACK qui décrivent le démarrage, dont ceux
+de HELLO et GET_STATUS, ajoutent le drapeau pending, les adresses des
+partitions active et sélectionnée, la longueur et le texte de version,
+puis le SHA-256 de l'application active.
+
+Le firmware vérifie l'image ESP dans la partition en cours d'exécution et
+hache les octets du fichier applicatif, empreinte finale ESP
+comprise. Le calcul exclut l'espace libre de la partition. La carte conserve
+le résultat en RAM jusqu'au redémarrage, y compris si une activation radio
+sélectionne entre-temps une autre partition pour le prochain démarrage.
+En cas d'échec, le champ contient 32 octets nuls (empreinte inconnue).
+La carte réessaie au prochain ACK de démarrage. La vérification de CONFIRM
+utilise toujours le manifeste radio et une nouvelle lecture de la flash.
+L'empreinte sert à identifier l'image. Le statut ne constitue pas une
+attestation de sécurité du code exécuté.
 
 ### Transfert et coexistence
 

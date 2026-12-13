@@ -34,8 +34,11 @@ une décision de format ni une validation de la chaîne complète de relayage.
 Les tailles avec RXT sont des estimations distinctes des essais de codec.
 
 [Mises à jour par LoRa : approche combinée](proposals/LORA_OTA_COMBINED.md) · [PDF](proposals/LORA_OTA_COMBINED.pdf)
-(en anglais) : transport par pages testé, différentiel, disposition de la flash,
-campagnes automatiques ou pilotées ; complément du 9 décembre 2026 (retours de Jon N7UV : disponibilité des stations, propagation par voisins, dépôt d'images, tailles de delta mesurées sur OTA2.3). Proposition, pas une décision.
+(en anglais), état au 13 décembre 2026. Couvre le transport par pages, les
+mises à jour servies entre voisins directs, le dépôt d’images et la vérification
+par radio du SHA-256 renvoyé par `HELLO` sur Heltec V3.2 après installation
+USB. Les travaux proposés portent sur les partitions, le différentiel et
+les campagnes automatiques.
 
 [Station qui sert sa propre image à un voisin](proposals/LORA_OTA_SERVE.md) (en anglais) : conception retenue le 10 décembre 2026, branche `feature/ota-serve`.
 
