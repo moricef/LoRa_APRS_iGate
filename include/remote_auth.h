@@ -39,6 +39,14 @@ namespace REMOTE_AUTH {
     String keyFingerprint(const uint8_t key[32]);
     String fingerprint();
     uint64_t acceptedCounter();
+    // "RCC <highest accepted counter> <nonce> <tag>" for the authorised
+    // controller, so that it can resume above this station's counter after
+    // losing its own. The nonce is the one of a ?RCC query, or the counter of
+    // a refused stale command (both base 36, 1..13 characters); the tag binds
+    // controller, station, nonce and counter under the command key (domain
+    // LORA-APRS-RCC). Empty when no key is installed or the nonce is invalid.
+    String counterAnswer(const String& controller, const String& target, const String& nonce);
+    String base36(uint64_t value);
     bool setSecret(const String& base64UrlSecret);
     bool clearSecret();
     // Domain-separated authentication for the experimental binary OTA protocol.

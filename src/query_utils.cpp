@@ -57,7 +57,14 @@ namespace QUERY_Utils {
                 // duplicate into a misleading authentication failure.
                 Serial.printf("Authenticated remote command duplicate ignored at counter %llu\n",
                               static_cast<unsigned long long>(authentication.counter));
-                return "";
+                // Older than the replay window: not a retry of a recent
+                // command but a controller that lost its counter. The
+                // command was not executed; tell the controller where to
+                // resume, naming the refused counter.
+                if (authentication.counter + 64 <= REMOTE_AUTH::acceptedCounter())
+                    answer = REMOTE_AUTH::counterAnswer(station, Config.callsign,
+                                                        REMOTE_AUTH::base36(authentication.counter));
+                if (answer == "") return "";
             } else if (authentication.status != REMOTE_AUTH::Status::Accepted) {
                 if (station == Config.remoteManagement.authController) {
                     Serial.printf("Remote command authentication rejected: %s\n",
@@ -92,6 +99,11 @@ namespace QUERY_Utils {
                 else if (queryQuestion == "?RXT=OFF") Config.rxtEnabled = false;
                 answer = Config.rxtEnabled ? "RXT=ON" : "RXT=OFF";
             }
+        } else if (queryQuestion.startsWith("?RCC ")) {
+            // Only the authorised controller can use the answer.
+            if (authenticationEnabled && station == Config.remoteManagement.authController &&
+                !(queryFromAPRSIS && Config.remoteManagement.rfOnly))
+                answer = REMOTE_AUTH::counterAnswer(station, Config.callsign, queryQuestion.substring(5));
         } else if (queryQuestion == "?APRS?" || queryQuestion == "H" || queryQuestion == "HELP" || queryQuestion=="?") {
             answer.concat("?APRSV ?APRSP ?APRSL ?APRSSR ?EM=? ?TX=? "); // ?APRSH ?WHERE callsign
         } else if (queryQuestion == "?APRSV") {

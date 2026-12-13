@@ -518,6 +518,12 @@ bool handleAprsControl(const String& packet) {
             flushPendingReply("relay repeat heard");return true;
         }
         if(!messageId.isEmpty())sendText("ack"+messageId);
+        // Older than the replay window: not executed; the controller lost
+        // its counter (see QUERY_Utils).
+        if(auth.counter+64<=REMOTE_AUTH::acceptedCounter()) {
+            String answer=REMOTE_AUTH::counterAnswer(controller,Config.callsign,REMOTE_AUTH::base36(auth.counter));
+            if(!answer.isEmpty())sendText(answer);
+        }
         return true;
     }
     flushPendingReply("newer command");

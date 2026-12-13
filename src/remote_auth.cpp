@@ -236,6 +236,45 @@ uint64_t acceptedCounter() {
     return loadReplayState().highest;
 }
 
+String base36(uint64_t value) {
+    char digits[14];
+    int n = sizeof(digits) - 1;
+    digits[n] = 0;
+    do {
+        const uint8_t d = value % 36U;
+        digits[--n] = d < 10 ? char('0' + d) : char('A' + d - 10);
+        value /= 36U;
+    } while (value != 0);
+    return String(&digits[n]);
+}
+
+String counterAnswer(const String& controller, const String& target, const String& nonce) {
+    if (nonce.length() == 0 || nonce.length() > 13) return "";
+    for (size_t i = 0; i < nonce.length(); ++i)
+        if (!((nonce[i] >= '0' && nonce[i] <= '9') || (nonce[i] >= 'A' && nonce[i] <= 'Z'))) return "";
+    const std::lock_guard<std::mutex> lock(authMutex);
+    uint8_t secret[kSecretLength];
+    if (!loadSecret(secret)) return "";
+    const uint64_t counter = loadReplayState().highest;
+    static constexpr char kCounterDomain[] = "LORA-APRS-RCC";
+    std::vector<uint8_t> authenticated;
+    authenticated.insert(authenticated.end(), kCounterDomain, kCounterDomain + sizeof(kCounterDomain) - 1);
+    authenticated.push_back(1);
+    appendString(authenticated, controller);
+    appendString(authenticated, target);
+    appendString(authenticated, nonce);
+    appendU64(authenticated, counter);
+    uint8_t digest[32] = {};
+    const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+    const bool ok = info != nullptr && mbedtls_md_hmac(info, secret, kSecretLength, authenticated.data(),
+                                                       authenticated.size(), digest) == 0;
+    secureZero(secret, sizeof(secret));
+    if (!ok) return "";
+    String answer = "RCC " + base36(counter) + " " + nonce + " " + encodeBase64Url(digest, kTagLength);
+    secureZero(digest, sizeof(digest));
+    return answer;
+}
+
 bool setSecret(const String& base64UrlSecret) {
     const std::lock_guard<std::mutex> lock(authMutex);
     std::vector<uint8_t> decoded;
