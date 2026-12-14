@@ -75,8 +75,8 @@ ___________________________________________________________________*/
 // External hook for RXT / TTH tracking from lora_utils.cpp
 extern unsigned long rxCompletedMillis;
 
-String              versionDate             = "2026-09-29";
-String              versionNumber           = "4.0.2RXT";
+String              versionDate             = "2026-12-14";
+String              versionNumber           = "4.0.2RXT-LACF3-dev.2";
 Configuration       Config;
 WiFiClient          aprsIsClient;
 WiFiClient          mqttClient;

@@ -72,6 +72,7 @@ struct Options {
     const char* regionalAliases = "WIDE";
     int regionalMaxHops = 2;
     bool thirdParty = false;
+    bool headerOnly = false;
     const char* callsign = "F4MLV-10";
 };
 
@@ -86,7 +87,7 @@ void check(const char* label, int mode, const char* packet,
     Config.loramodule.rxFreq = options.rxFreq;
 
     String output = DIGI_Utils::generateDigipeatedPacket(
-        String(packet), options.thirdParty);
+        String(packet), options.thirdParty, options.headerOnly);
     String actual = output.length() ? output : String(NONE);
     bool ok = actual == String(expected);
 
@@ -281,6 +282,12 @@ int main() {
         std::printf("%s  cross-freq own identity guard: %s\n", ok ? "PASS" : "FAIL", path);
         if (ok) ++passed; else ++failed;
     }
+
+    Options header;
+    check("unknown destination outside LACF", 1, "N0CALL>?,WIDE1-1:", NONE);
+    header.headerOnly = true;
+    check("unknown destination with a validated LACF header", 1, "N0CALL>?,WIDE1-1:",
+          "N0CALL>?,F4MLV-10*:", header);
 
     std::printf("\n%d passed, %d failed\n", passed, failed);
     return failed == 0 ? 0 : 1;

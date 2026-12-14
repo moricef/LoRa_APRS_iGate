@@ -279,7 +279,7 @@ namespace DIGI_Utils {
         return packetToRepeat;
     }
 
-    String generateDigipeatedPacket(const String& packet, bool thirdParty){
+    String generateDigipeatedPacket(const String& packet, bool thirdParty, bool headerOnly){
         String temp;
         if (thirdParty) {   // only header is used
             const String& header = packet.substring(0, packet.indexOf(":}"));
@@ -291,7 +291,8 @@ namespace DIGI_Utils {
         int digiMode        = Config.digi.mode;
         bool crossFreq      = abs(Config.loramodule.txFreq - Config.loramodule.rxFreq) >= 125000;   // CrossFreq Digi
 
-        if (commaIndex > 2) {   // "path" found
+        // An unassigned LACF destination is represented by a one-byte "?" internally.
+        if (commaIndex > 2 || (headerOnly && commaIndex == 1 && temp[0] == '?')) {
             const String& path  = temp.substring(commaIndex + 1);
             if (digiMode == 1 || backupDigiMode) {
                 bool hasWide = pathTokenIndex(path, "WIDE1-1") != -1;
@@ -393,11 +394,7 @@ namespace DIGI_Utils {
             }
             SD_Utils::setDecision("RELAY");
             TELEMETRY_Utils::incRelay();
-            // This is the ONE genuine case where RXT is legitimate: a frame
-            // this station's own LoRa receiver just heard, being relayed
-            // onward unmodified in content (only the path changes). Every
-            // other addToOutputPacketBuffer() call site in the codebase
-            // must leave eligibleForRxt at its default (false).
+            // A genuine RF relay can append measurements. Only the path and RXT may change.
             STATION_Utils::addToOutputPacketBuffer(loraPacket, false, true);
             if (Config.digi.ecoMode != 1) displayToggle(true);
             lastScreenOn = millis();

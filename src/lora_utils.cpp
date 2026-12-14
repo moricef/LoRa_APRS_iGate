@@ -23,6 +23,8 @@
 #include "network_manager.h"
 #include "aprs_is_utils.h"
 #include "station_utils.h"
+#include "digi_utils.h"
+#include "packet_dedup.h"
 #include "board_pinout.h"
 #include "syslog_utils.h"
 #include "map_utils.h"
@@ -410,7 +412,7 @@ namespace LoRa_Utils {
     }
 
     void setup() {
-        if (!LACF::start()) Utils::println("[LACF] Codec not started, LACF frames will be refused");
+        if (Config.loramodule.txFormat == 3 && !LACF::start()) Utils::println("[LACF] Codec not started, LACF frames will be refused");
         #if defined (LIGHTGATEWAY_1_0) || defined(LIGHTGATEWAY_PLUS_1_0)
             pinMode(RADIO_VCC_PIN,OUTPUT);
             digitalWrite(RADIO_VCC_PIN,HIGH);
@@ -564,16 +566,6 @@ namespace LoRa_Utils {
         } else if (!NATIVE_APRS::fromText(text, Config.digi.regionalAliases.c_str(), tnc2, rxt)) {
             return {};
         }
-        if (Config.loramodule.txFormat == 3) {
-            // A received LACF frame keeps its position and content bytes.
-            size_t dropped = 0;
-            const bool copied = context != nullptr && !context->nativeRxt.lacfFrame.empty();
-            const bool built = copied ? LACF::rewrite(context->nativeRxt.lacfFrame, tnc2, rxt, frame, &dropped)
-                                      : LACF::encode(tnc2, rxt, frame, &dropped);
-            if (dropped != 0) LACF_Test::trace("[LACF] " + String(dropped) + " tuple(s) beyond path index 6 left out");
-            if (!built) return {};
-            return frame;
-        }
         if (!NATIVE_APRS::encode(tnc2, rxt, frame) || frame.size() > RXT_Protocol::LORA_MAX_PAYLOAD_BYTES) {
             return {};
         }
@@ -582,16 +574,47 @@ namespace LoRa_Utils {
 
     void sendNewPacket(const String& rawPacket, const RxtRxContext* rxtContext) {
         if (!Config.loramodule.txActive) return;
-        if (Config.loramodule.txFormat == 3 && !LACF::pathAllowed(rawPacket.c_str())) {
-            // Spec 11: not corrected, not repeated, no text fallback.
-            LACF_Test::trace("[LACF-DROP] non-compliant WIDE path: " + rawPacket);
-            return;
+        const int format = LACF::transmitFormat(Config.loramodule.txFormat,
+                                                rxtContext ? &rxtContext->nativeRxt : nullptr);
+        const bool lacfRelay = format == 3 && rxtContext;
+        const bool relayOnly = rxtContext && rxtContext->nativeRxt.relayOnly;
+        if (rxtContext && !rxtContext->nativeRxt.lacfFrame.empty() && !lacfRelay) return;
+        const bool ownBeacon = format == 3 && !rxtContext && packetIsBeacon;
+        static uint32_t lastAnnouncement = 0;
+        static bool announced = false;
+        bool sendingCapability = false;
+        bool binaryTuple = false;
+        std::vector<uint8_t> native;
+        if (lacfRelay) {
+            // Reserve the tuple before CAD. Its four values can be filled just before TX.
+            const bool measure = Config.rxtEnabled && rxtContext->valid &&
+                                 !RXT_Protocol::isAprsMessage(rawPacket.c_str());
+            if (!LACF::rewrite(rxtContext->nativeRxt.lacfFrame, rawPacket.c_str(), pathIdentity().c_str(),
+                               measure ? "!!!!" : "", native, &binaryTuple, relayOnly)) {
+                LACF_Test::trace("[LACF-DROP] relay refused");
+                return; // A rejected relay must never be regenerated as text.
+            }
+        } else if (format == 3) {
+            std::string packet;
+            std::vector<NATIVE_APRS::RxtTuple> tuples;
+            if (!LACF::pathAllowed(rawPacket.c_str())) return;
+            if (NATIVE_APRS::fromText(rawPacket.c_str(), Config.digi.regionalAliases.c_str(), packet, tuples)) {
+                if (ownBeacon && (!announced || millis() - lastAnnouncement >= 3600000UL)) {
+                    const auto& lora = Config.loramodule;
+                    const int role = !lora.rxActive ? 0 : !Config.digi.mode ? 1 : Config.aprs_is.active ? 5 : 2;
+                    uint8_t cap[4];
+                    if (LACF::capability(role, lora.rxSpreadingFactor, lora.rxSignalBandwidth,
+                                        lora.rxCodingRate4, lora.power, lora.rxFreq, cap))
+                        sendingCapability = LACF::encode(packet, tuples, native, nullptr, cap);
+                }
+                if (!sendingCapability) LACF::encode(packet, tuples, native);
+            }
         }
         // Text is an export for legacy peers. Native transmission below uses
         // the queued snapshot directly, including colliding fingerprints.
         String relayPacket = rawPacket;
         size_t nativeTupleCount = 0;
-        if (rxtContext != nullptr && rxtContext->nativeRxt.native) {
+        if (!relayOnly && rxtContext != nullptr && rxtContext->nativeRxt.native) {
             std::vector<NATIVE_APRS::RxtTuple> tuples;
             if (NATIVE_APRS::remapRxt(rxtContext->nativeRxt, rawPacket.c_str(),
                                      Config.digi.regionalAliases.c_str(), tuples)) {
@@ -602,7 +625,7 @@ namespace LoRa_Utils {
         }
         // Check before changing frequency, LED state or waiting for the
         // channel. Never truncate APRS data to fit the radio's payload.
-        if (!RXT_Protocol::fitsLoRaPayload(relayPacket.length())) {
+        if (native.empty() && !RXT_Protocol::fitsLoRaPayload(relayPacket.length())) {
             Utils::println("[TX] Packet rejected: " + String(relayPacket.length()) +
                            " APRS bytes exceed 252 (255 including LoRa prefix)");
             return;
@@ -638,7 +661,7 @@ namespace LoRa_Utils {
         // behind it and must never carry RXT data, regardless of this
         // packet's payload shape.
         bool allowRxt = Config.rxtEnabled && rxtContext != nullptr && rxtContext->valid;
-        if (nativeTupleCount >= RXT_Protocol::MAX_TUPLES) allowRxt = false;
+        if (!lacfRelay && nativeTupleCount >= RXT_Protocol::MAX_TUPLES) allowRxt = false;
         // Appending data to an APRS message can corrupt its message number,
         // ACK or REJ. Check the effective data type after unwrapping any
         // third-party frame(s), not only the outer payload.
@@ -647,7 +670,16 @@ namespace LoRa_Utils {
         String finalPacket = relayPacket;
         String finalTuple = "";
         unsigned long finalTTH = 0;
-        if (allowRxt) {
+        if (lacfRelay) {
+            allowRxt = binaryTuple;
+            if (binaryTuple) {
+                // The relay tuple is last, immediately before the mask. Only
+                // path and RXT are mutable, so the end-to-end CRC stays intact.
+                finalTTH = totalDwellAndChannelMs + radio.getTimeOnAir(native.size()) / 1000;
+                finalTuple = buildRxtTuple(rxtContext->rssi, rxtContext->snr, rxtContext->fo, finalTTH);
+                for (unsigned i = 0; i < 4; ++i) native[native.size() - 5 + i] = finalTuple[i + 1] - 33;
+            }
+        } else if (allowRxt) {
             String localTuple = buildRxtTuple(rxtContext->rssi, rxtContext->snr, rxtContext->fo, totalDwellAndChannelMs);
             const std::string original(relayPacket.c_str(), relayPacket.length());
             const std::string pendingPacket = RXT_Protocol::attachTrailerWithinLimit(
@@ -662,7 +694,7 @@ namespace LoRa_Utils {
                 // depend on the tuple values, only on their number.
                 size_t totalBytes = pendingPacket.size() + RXT_Protocol::LORA_APRS_PREFIX_BYTES;
                 unsigned long buildMs = 0;
-                if (Config.loramodule.txFormat == 1 || Config.loramodule.txFormat == 3) {
+                if (format == 1) {
                     const unsigned long buildStart = millis();
                     const std::vector<uint8_t> native = nativeFrame(pendingPacket, rxtContext,
                                                                    rawPacket.c_str(), localTuple);
@@ -679,18 +711,33 @@ namespace LoRa_Utils {
             }
         }
 
-        std::vector<uint8_t> native;
-        if (Config.loramodule.txFormat != 0) {
+        if (format == 1 || format == 2) {
             native = nativeFrame(std::string(finalPacket.c_str(), finalPacket.length()),
                                  rxtContext, rawPacket.c_str(), allowRxt ? finalTuple : String(""));
+            if (native.empty() && format == 1 && Config.loramodule.txFormat == 3) {
+                // A failed draft-0 relay has no TX completion to restart reception.
+                Utils::println("[NATIVE] Relay refused");
+                #ifdef INTERNAL_LED_PIN
+                    if (Config.digi.ecoMode != 1) digitalWrite(INTERNAL_LED_PIN, LOW);
+                #endif
+                if (Config.loramodule.txFreq != Config.loramodule.rxFreq) changeFreqRx();
+                operationDone = false;
+                transmitFlag = false;
+                radio.startReceive();
+                return;
+            }
             if (native.empty()) Utils::println("[NATIVE] Sent as text: packet cannot be encoded");
         }
         int state;
         const unsigned long txStartMs = millis();
-        if ((Config.loramodule.txFormat == 1 || Config.loramodule.txFormat == 3) && !native.empty()) {
+        if ((format == 1 || format == 3) && !native.empty()) {
             state = radio.transmit(native.data(), native.size());
-            if (Config.loramodule.txFormat == 3) {
+            if (format == 3) {
                 const unsigned long txEndMs = millis();
+                if (sendingCapability && state == RADIOLIB_ERR_NONE) {
+                    announced = true;
+                    lastAnnouncement = txEndMs;
+                }
                 const bool copied = rxtContext != nullptr && !rxtContext->nativeRxt.lacfFrame.empty();
                 LACF_Test::trace("[LACF-TX] state=" + String(state) +
                                  " mode=" + (copied ? "copy" : "encode") +
@@ -713,17 +760,19 @@ namespace LoRa_Utils {
             const std::string frame = std::string("\x3c\xff\x01") + RXT_Protocol::toExtensionPayload(
                 std::string(finalPacket.c_str(), finalPacket.length()), Config.digi.regionalAliases.c_str());
             state = radio.transmit(reinterpret_cast<const uint8_t*>(frame.data()), frame.size());
-            if (state == RADIOLIB_ERR_NONE && Config.loramodule.txFormat == 2 && !native.empty()) {
+            if (state == RADIOLIB_ERR_NONE && format == 2 && !native.empty()) {
                 state = radio.transmit(native.data(), native.size());
             }
         }
         transmitFlag = true;
-        if (!native.empty()) {
+        if (!native.empty() && !relayOnly) {
             Utils::println("[NATIVE] Tx " + String(native.size()) + " bytes (text frame " +
                            String(finalPacket.length() + RXT_Protocol::LORA_APRS_PREFIX_BYTES) + " bytes)");
         }
 
-        if (state == RADIOLIB_ERR_NONE) {
+        if (state == RADIOLIB_ERR_NONE && relayOnly) {
+            LACF_Test::trace("[LACF-TX] relay only");
+        } else if (state == RADIOLIB_ERR_NONE) {
             if (Config.syslog.active && networkManager->isConnected()) {
                 SYSLOG_Utils::logLoRaTx(finalPacket);
             }
@@ -749,12 +798,38 @@ namespace LoRa_Utils {
         }
     }
 
+    // A verified, undecodable frame stays strictly within the radio queue.
+    static bool queueRelayOnly(const uint8_t* data, size_t length) {
+        if (!Config.loramodule.txActive || Config.digi.mode < 1 || Config.digi.mode > 3) return false;
+        std::string header, identity;
+        if (!LACF::relayHeader(data, length, header, identity)) return false;
+        const String front(header.c_str());
+        const String sender = front.substring(0, front.indexOf('>'));
+        if (sender == pathIdentity() || sender == Config.callsign || STATION_Utils::isBlacklisted(sender) ||
+            (Config.tacticalCallsign == "" && !Utils::callsignIsValid(sender)) ||
+            front.indexOf("NOGATE") >= 0 || front.indexOf("TCPIP") >= 0) return false;
+        const String path = DIGI_Utils::generateDigipeatedPacket(front, false, true);
+        if (!path.length()) return false;
+        static PACKET_DEDUP::Cache copies;
+        if (!copies.claim(identity, "", PACKET_DEDUP::DIGI, millis())) return false;
+        rssi = radio.getRSSI();
+        snr = radio.getSNR();
+        freqOffset = radio.getFrequencyError();
+        rxCompletedMillis = millis();
+        if (!rxCompletedMillis) return false;
+        lastNativeRxt.native = true;
+        lastNativeRxt.relayOnly = true;
+        lastNativeRxt.lacfFrame.assign(data, data + length);
+        STATION_Utils::addToOutputPacketBuffer(path, false, true);
+        return true;
+    }
+
     // Native RXT stays in a separate, indexed snapshot; only APRS text is
     // returned to the application. A text frame keeps the
     // behaviour of readData(String&), which stops at the first zero byte.
     String packetFromRadio(uint8_t* data, size_t length) {
         // LACF v2 owns all four kinds; incompatible draft-0 frames must not bypass its validation.
-        if (LACF::isFrame(data, length)) {
+        if (Config.loramodule.txFormat == 3 && LACF::isFrame(data, length)) {
             std::string tnc2;
             std::vector<NATIVE_APRS::RxtTuple> rxt;
             LACF::Info info;
@@ -762,6 +837,7 @@ namespace LoRa_Utils {
             const int result = LACF::decode(data, length, tnc2, rxt, &info);
             const unsigned long decodeUs = micros() - startUs;
             if (result <= 0) {
+                if (queueRelayOnly(data, length)) return "";
                 LACF_Test::trace("[LACF-REJECT] reason=\"" + String(LACF::reason(result)) +
                                  "\" len=" + String(length) + " hex=" + LACF::hex(data, length).c_str());
                 return "";
@@ -778,6 +854,8 @@ namespace LoRa_Utils {
             }
             LACF_Test::trace("[LACF-RX] len=" + String(length) + " kind=" + String(info.kind) +
                              " cc=" + String(info.cc) + " ver=" + String(info.version) +
+                             " cap=" + (info.hasCapability ? LACF::hex(info.capability, 4).c_str() : "-") +
+                             " incomplete=" + String(info.incompleteTuples) +
                              " decode_us=" + String(decodeUs) + " rssi=" + String(radio.getRSSI()) +
                              " snr=" + String(radio.getSNR()) + " hex=" + LACF::hex(data, length).c_str() +
                              " tnc2=" + tnc2.c_str() + " tuples=" + tupleList +

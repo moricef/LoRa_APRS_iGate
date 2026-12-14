@@ -2,6 +2,8 @@
 
 ## Essais expérimentaux LACF
 
+- 14 décembre 2026 — [LACF 3.0.0-dev.2, contrôles sur ordinateur et compilation](tests/2026-12-14/LACF_3_DEV2_fr.md).
+
 - 3 novembre 2026 — LACF 2.0.0 :
   [Français](tests/2026-11-03/LACF_V2_RF_20261103_fr.md)
   · [PDF](tests/2026-11-03/LACF_V2_RF_20261103_fr.pdf)

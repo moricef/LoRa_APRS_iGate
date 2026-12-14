@@ -63,9 +63,8 @@ namespace STATION_Utils {
     // station's own LoRa receiver. Every other origin (self-beacon,
     // telemetry, APRS-IS-to-RF conversion, local TNC client traffic, query/
     // command responses) is self-generated content with no real RF
-    // reception behind it, and must stay false -- the single known-safe
-    // call site (digi_utils.cpp's genuine digipeat relay) is the only one
-    // that should ever pass true explicitly.
+    // reception behind it, and must stay false -- both decoded and relay-only
+    // digipeater paths queue an actual reception.
     void addToOutputPacketBuffer(const String& packet, bool flag = false, bool eligibleForRxt = false);
 
 }
