@@ -1417,6 +1417,34 @@ body{background:var(--msh-bg);color:var(--msh-text);font-family:"Inter",system-u
                                             >Remove the installed route key</label>
                                     </div>
                                 </div>
+                                <div class="col-12 mt-3" id="otaSigning.block" hidden>
+                                    <label class="form-label">Radio update signing keys</label>
+                                    <small class="form-text text-muted d-block"
+                                        >Public keys of the operator who signs radio update images, copied from the update application with their key id. Check that the fingerprint shown here matches the one shown there.</small
+                                    >
+                                    <div class="input-group mt-2">
+                                        <span class="input-group-text">Key 1</span>
+                                        <input type="number" id="otaSigning.id1" class="form-control" min="1" max="255" placeholder="Key id" style="max-width: 8em" />
+                                        <input type="text" id="otaSigning.key1" class="form-control" maxlength="43" placeholder="Public key (43 characters)" autocomplete="off" />
+                                        <button class="btn btn-outline-secondary" type="button" onclick="saveSigningKey(1)">Save key</button>
+                                        <button class="btn btn-outline-secondary" type="button" onclick="clearSigningKey(1)">Remove</button>
+                                    </div>
+                                    <small id="otaSigning.status1" class="d-block">No key installed</small>
+                                    <div class="input-group mt-2">
+                                        <span class="input-group-text">Key 2</span>
+                                        <input type="number" id="otaSigning.id2" class="form-control" min="1" max="255" placeholder="Key id" style="max-width: 8em" />
+                                        <input type="text" id="otaSigning.key2" class="form-control" maxlength="43" placeholder="Public key (43 characters)" autocomplete="off" />
+                                        <button class="btn btn-outline-secondary" type="button" onclick="saveSigningKey(2)">Save key</button>
+                                        <button class="btn btn-outline-secondary" type="button" onclick="clearSigningKey(2)">Remove</button>
+                                    </div>
+                                    <small id="otaSigning.status2" class="d-block">No key installed</small>
+                                    <div class="form-check mt-2">
+                                        <input type="checkbox" id="otaSigning.required" class="form-check-input" onchange="saveSigningPolicy(this)" />
+                                        <label for="otaSigning.required" class="form-check-label"
+                                            >Require an operator-signed image for every radio update</label>
+                                    </div>
+                                    <small id="otaSigning.policyStatus" class="d-block"></small>
+                                </div>
                             </div>
                         </div>
 

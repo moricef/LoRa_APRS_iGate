@@ -22,6 +22,7 @@
 #include "rf_ota.h"
 #include "rf_route.h"
 #include "remote_auth.h"
+#include "ota_signing.h"
 #include "aprs_json_utils.h"
 #include "ota_utils.h"
 #include "web_utils.h"
@@ -185,6 +186,20 @@ namespace WEB_Utils {
         if (RF_ROUTE::networkKeyFingerprint(routeFingerprint)) data["remoteManagement"]["routeKeyFingerprint"] = routeFingerprint;
 #else
         data["remoteManagement"]["routeKeySupported"]  = false;
+#endif
+#ifdef ENABLE_RF_OTA
+        // Operator keys that sign radio update manifests (public keys only).
+        data["otaSigning"]["supported"] = true;
+        const auto signingPolicy = OTA_SIGNING::policy();
+        data["otaSigning"]["required"]   = signingPolicy == OTA_SIGNING::Policy::Required;
+        data["otaSigning"]["unreadable"] = signingPolicy == OTA_SIGNING::Policy::Unreadable;
+        for (unsigned slot = 0; slot < labota::SIGNING_KEY_SLOTS; ++slot) {
+            JsonObject key = data["otaSigning"]["keys"].add<JsonObject>();
+            key["id"] = OTA_SIGNING::keyId(slot);
+            key["fingerprint"] = OTA_SIGNING::fingerprint(slot);
+        }
+#else
+        data["otaSigning"]["supported"] = false;
 #endif
         String responseBody;
         serializeJson(data, responseBody);
@@ -622,6 +637,45 @@ namespace WEB_Utils {
             request->send(200, "text/plain", fingerprint);
             return;
         }
+#ifdef ENABLE_RF_OTA
+        // Signing key slot: "<key id>:<public key>" installs, "clear" removes.
+        if (kind == "sign1" || kind == "sign2") {
+            const unsigned slot = kind == "sign1" ? 0 : 1;
+            if (key == "clear") {
+                if (!OTA_SIGNING::clearKey(slot)) {
+                    request->send(500, "text/plain", "Could not remove the signing key");
+                    return;
+                }
+                request->send(200, "text/plain", "");
+                return;
+            }
+            const int colon = key.indexOf(':');
+            const long id = colon > 0 ? key.substring(0, colon).toInt() : 0;
+            if (id < 1 || id > 255 || String(id) != key.substring(0, colon)) {
+                request->send(400, "text/plain", "Key id must be 1-255");
+                return;
+            }
+            const char* error = OTA_SIGNING::setKey(slot, uint8_t(id), key.substring(colon + 1));
+            if (error) {
+                request->send(400, "text/plain", error);
+                return;
+            }
+            request->send(200, "text/plain", OTA_SIGNING::fingerprint(slot));
+            return;
+        }
+        if (kind == "signPolicy") {
+            if (key != "on" && key != "off") {
+                request->send(400, "text/plain", "Policy must be on or off");
+                return;
+            }
+            if (!OTA_SIGNING::setRequired(key == "on")) {
+                request->send(500, "text/plain", "Could not save the signing policy");
+                return;
+            }
+            request->send(200, "text/plain", key);
+            return;
+        }
+#endif
         request->send(400, "text/plain", "Unknown key");
     }
 

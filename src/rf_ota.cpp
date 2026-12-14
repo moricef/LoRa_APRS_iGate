@@ -25,6 +25,9 @@
 #include "serve_engine.h"
 #include "serve_reports.h"
 #include "depot_flash.h"
+#include "monocypher-ed25519.h"
+#include "signed_manifest.h"
+#include "ota_signing.h"
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
 #include "hal/usb_serial_jtag_ll.h"
 #endif
@@ -100,6 +103,105 @@ WindowSession* win=&pages; // session the window operations address
 #ifdef RFOTA_DIAGNOSTICS
 uint32_t dropWindowOnce=0;
 #endif
+
+// Operator-signed manifest (signed_manifest.h). The HMAC of each command
+// authenticates the controller; the manifest authorises the image.
+// Board marker read by Graywolf before it signs an image: Heltec V3 and QRP
+// Labs LightGateway Plus share the ESP32-S3 image header.
+const char boardMarker[]={'L','O','R','A','-','A','P','R','S','-','O','T','A','-','B','O','A','R','D',':',
+    char(BOARD>>24),char((BOARD>>16)&0xff),char((BOARD>>8)&0xff),char(BOARD&0xff),0};
+uint8_t sessionManifest[MANIFEST_BYTES]{};
+bool sessionManifestReady=false; // verified in this authenticated session
+// NVS copies, for resume and activation: application slot, depot slots, and
+// the candidate that REACTIVATE may boot again.
+const char* storedManifestName() {
+    if(win==&pages)return "sman";
+    return depotStorage.selected()==0?"dsm0":"dsm1";
+}
+constexpr char candidateManifestName[]="csman";
+bool loadStoredManifest(const char* name,uint8_t out[MANIFEST_BYTES]) {
+    Preferences p;if(!p.begin("rf-ota",true))return false;
+    bool ok=p.getBytesLength(name)==MANIFEST_BYTES && p.getBytes(name,out,MANIFEST_BYTES)==MANIFEST_BYTES;
+    p.end();return ok;
+}
+bool storeManifest(const char* name,const uint8_t* m) {
+    Preferences p;if(!p.begin("rf-ota",false))return false;
+    bool ok=p.putBytes(name,m,MANIFEST_BYTES)==MANIFEST_BYTES;p.end();return ok;
+}
+bool clearStoredManifest(const char* name) {
+    Preferences p;if(!p.begin("rf-ota",false))return false;
+    bool ok=p.remove(name) || p.getBytesLength(name)==0;p.end();return ok;
+}
+// Old START/ACTIVATE carry no manifest: refused once signatures are required.
+Status legacyAllowed() {
+    switch(OTA_SIGNING::policy()) {
+        case OTA_SIGNING::Policy::Optional:return labota::OK;
+        case OTA_SIGNING::Policy::Required:return REQUIRED;
+        default:return STORAGE; // unreadable policy blocks installation
+    }
+}
+// Verifies with the keys installed now: a key removed since the manifest
+// was accepted loses its rights at once.
+Status verifyWithCurrentKeys(const uint8_t* m) {
+    Keyring keys;
+    if(!OTA_SIGNING::loadKeyring(keys))return STORAGE;
+    return verifyManifest(m,MANIFEST_BYTES,keys);
+}
+// Before WINDOW_START. A new transfer records its manifest (or clears a
+// stale one); a resumed transfer must present the same signed bytes.
+Status signedWindowStart(const uint8_t* d,size_t n) {
+    const auto policy=OTA_SIGNING::policy();
+    if(policy==OTA_SIGNING::Policy::Unreadable)return STORAGE;
+    if(n!=40 && n!=42 && n!=47)return FORMAT;
+    WindowManifest saved;uint32_t committed=0;
+    const bool idle=win->state==IDLE;
+    const bool resume=idle && win->store.load(saved,committed);
+    const char* name=storedManifestName();
+    if(!sessionManifestReady) {
+        if(policy==OTA_SIGNING::Policy::Required)return REQUIRED;
+        if(idle && !resume && !clearStoredManifest(name))return STORAGE;
+        return labota::OK;
+    }
+    Status s=verifyWithCurrentKeys(sessionManifest);
+    if(s!=labota::OK)return s;
+    WindowManifest w;w.size=get32(d);memcpy(w.sha,d+4,32);w.board=get32(d+36);
+    if(n==47) {w.coding=d[42];w.imageSize=get32(d+43);}
+    if(win==&pages && get32(sessionManifest+4)!=BOARD)return WRONG_BOARD;
+    if((s=manifestCovers(sessionManifest,w))!=labota::OK)return s;
+    if(!idle)return labota::OK;
+    if(resume) {
+        uint8_t stored[MANIFEST_BYTES];
+        return loadStoredManifest(name,stored) && !memcmp(stored,sessionManifest,MANIFEST_BYTES)?labota::OK:MISMATCH;
+    }
+    return storeManifest(name,sessionManifest)?labota::OK:STORAGE;
+}
+// Before WINDOW_ACTIVATE of the application slot. Keeps the manifest of
+// the candidate for a later REACTIVATE.
+Status signedActivation() {
+    const auto policy=OTA_SIGNING::policy();
+    if(policy==OTA_SIGNING::Policy::Unreadable)return STORAGE;
+    uint8_t m[MANIFEST_BYTES];
+    const bool have=loadStoredManifest("sman",m);
+    if(policy==OTA_SIGNING::Policy::Required) {
+        if(!have)return REQUIRED;
+        Status s=verifyWithCurrentKeys(m);
+        if(s!=labota::OK)return s;
+        if(get32(m+4)!=BOARD)return WRONG_BOARD;
+        if((s=manifestCovers(m,pages.manifest))!=labota::OK)return s;
+    }
+    if(have && get32(m+4)==BOARD && manifestCovers(m,pages.manifest)==labota::OK)
+        return storeManifest(candidateManifestName,m)?labota::OK:STORAGE;
+    return clearStoredManifest(candidateManifestName)?labota::OK:STORAGE;
+}
+Status signedReactivation(uint32_t bytes,const uint8_t sha[32]) {
+    const auto policy=OTA_SIGNING::policy();
+    if(policy==OTA_SIGNING::Policy::Optional)return labota::OK;
+    if(policy==OTA_SIGNING::Policy::Unreadable)return STORAGE;
+    uint8_t m[MANIFEST_BYTES];
+    if(!loadStoredManifest(candidateManifestName,m))return REQUIRED;
+    Status s=verifyWithCurrentKeys(m);
+    return s!=labota::OK?s:manifestNames(m,BOARD,bytes,sha);
+}
 ProfileLease profile;
 FastProfileRequest proposedFast;
 RadioProfile aprsSelectedProfile;
@@ -341,6 +443,8 @@ void reply(const uint8_t* request,Status result) {
     }
     if(request[4]==GET_STATUS && get32(request+13)==SERVE_REPORTS_V1 && result==labota::OK)
         put32(frame+37,SERVE_REPORTS_V1);
+    if(request[4]==GET_STATUS && get32(request+13)==SIGNED_MANIFEST_V1 && result==labota::OK)
+        put32(frame+37,SIGNED_MANIFEST_V1);
     frame[41]=pending?1:0;
     const esp_partition_t* running = esp_ota_get_running_partition();
     put32(frame+42,running->address);
@@ -355,6 +459,7 @@ void reply(const uint8_t* request,Status result) {
 void cancel() {
     reports={};
     session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();server.stop();
+    sessionManifestReady=false;
     pages.suspend(); // retain the durable checkpoint for a fresh authenticated session
     depotPages.suspend();win=&pages;
     if(profile.mode!=ProfileLease::NORMAL)LoRa_Utils::setOtaFastProfile(false);
@@ -377,6 +482,31 @@ static void kickUsbTx() {
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
     usb_serial_jtag_ll_ena_intr_mask(USB_SERIAL_JTAG_INTR_SERIAL_IN_EMPTY);
 #endif
+}
+// OTASIGNKEY <1|2> <key id> <public key> installs a key; OTASIGNKEY <1|2> CLEAR removes it.
+void signingKeyCommand(char* a) {
+    if((a[0]!='1' && a[0]!='2') || a[1]!=' ') {
+        Serial.println("OTASIGNKEY_ERROR usage: OTASIGNKEY <1|2> <key id> <public key> | OTASIGNKEY <1|2> CLEAR");return;
+    }
+    const unsigned slot=unsigned(a[0]-'1');
+    char* rest=a+2;
+    if(!strcmp(rest,"CLEAR")) {Serial.println(OTA_SIGNING::clearKey(slot)?"OTASIGNKEY_CLEARED":"OTASIGNKEY_ERROR could not clear the key");return;}
+    char* end=nullptr;long id=strtol(rest,&end,10);
+    if(end==rest || *end!=' ' || id<1 || id>255) {Serial.println("OTASIGNKEY_ERROR key id must be 1-255");return;}
+    const char* error=OTA_SIGNING::setKey(slot,uint8_t(id),String(end+1));
+    if(error)Serial.printf("OTASIGNKEY_ERROR %s\n",error);
+    else Serial.printf("OTASIGNKEY_SAVED %u %s\n",unsigned(id),OTA_SIGNING::fingerprint(slot).c_str());
+}
+void printSigningState() {
+    const auto policy=OTA_SIGNING::policy();
+    Serial.printf("OTASIGN policy=%s",policy==OTA_SIGNING::Policy::Required?"required":
+        policy==OTA_SIGNING::Policy::Optional?"optional":"unreadable");
+    for(unsigned slot=0;slot<SIGNING_KEY_SLOTS;++slot) {
+        const uint8_t id=OTA_SIGNING::keyId(slot);
+        if(id)Serial.printf(" key%u=%u:%s",slot+1,unsigned(id),OTA_SIGNING::fingerprint(slot).c_str());
+        else Serial.printf(" key%u=none",slot+1);
+    }
+    Serial.println();
 }
 void serialCommands() {
     static uint32_t lastLineAt=0;
@@ -423,6 +553,13 @@ void serialCommands() {
                 Serial.flush();ESP.restart();
             }
 #endif
+            // Operator signing keys and policy: local console only.
+            else if(!strncmp(serialInput,"OTASIGNKEY ",11))signingKeyCommand(serialInput+11);
+            else if(!strcmp(serialInput,"OTASIGNREQUIRE ON") || !strcmp(serialInput,"OTASIGNREQUIRE OFF")) {
+                const bool on=serialInput[16]=='N';
+                Serial.println(OTA_SIGNING::setRequired(on)?(on?"OTASIGNREQUIRE_SAVED ON":"OTASIGNREQUIRE_SAVED OFF"):"OTASIGNREQUIRE_ERROR");
+            }
+            else if(!strcmp(serialInput,"OTASIGN?"))printSigningState();
             serialLength=0;serialOverflow=false;memset(serialInput,0,sizeof serialInput);
             lastLineAt=millis();kickUsbTx();
         } else if(c!='\r') {
@@ -473,7 +610,7 @@ void earlyBoot() {
 void begin() {
     radioReady=true;statsBootId=esp_random();
     if(depotIo.begin())Serial.println("[RFOTA] Image depot: 2 slots of 2 MB above 4 MB");
-    Serial.printf("[RFOTA] Ready version=%s running=%s pending=%u\n",versionNumber.c_str(),esp_ota_get_running_partition()->label,unsigned(pending.load()));
+    Serial.printf("[RFOTA] Ready version=%s running=%s pending=%u board=%.4s\n",versionNumber.c_str(),esp_ota_get_running_partition()->label,unsigned(pending.load()),boardMarker+20);
 }
 bool busy() {return armed||pending||profile.mode!=ProfileLease::NORMAL||bridgeOn||rendezvous.phase!=Rendezvous::SERVICE;}
 bool forwardRendezvousControl(const String& input) {
@@ -732,7 +869,7 @@ bool handle(const uint8_t* f,size_t n) {
         uint32_t previous=p.getUInt("counter",0);
         if(offset<=previous || p.putUInt("counter",offset)!=sizeof(uint32_t)) {p.end();return true;}
         p.end();esp_fill_random(nonce,8);memcpy(peer,f+19,8);helloCounter=offset;
-        armed=true;armedAt=lastPacket=millis();reply(f,labota::OK);
+        armed=true;armedAt=lastPacket=millis();sessionManifestReady=false;reply(f,labota::OK);
         Serial.println("[RFOTA] Authenticated session armed");return true;
     }
     if(!armed||memcmp(f+5,nonce,8)||(!served && memcmp(peer,f+19,8)))return true;
@@ -820,6 +957,7 @@ bool handle(const uint8_t* f,size_t n) {
         auto part=esp_ota_get_next_update_partition(nullptr);
         if(!found || !part || part->address!=addr || memcmp(expected,f+35,32) ||
            !hashPartition(part,bytes,actual) || memcmp(expected,actual,32))result=VERIFY;
+        else if((result=signedReactivation(bytes,expected))!=labota::OK) {}
         else if(!markRadioActivation() || esp_ota_set_boot_partition(part)!=ESP_OK)result=STORAGE;
         else {result=labota::OK;rebootAt=millis()+400;}
     }
@@ -869,6 +1007,16 @@ bool handle(const uint8_t* f,size_t n) {
             if(result==labota::OK)Serial.printf("[RFOTA] Serving %lu bytes from %lu\n",(unsigned long)size,(unsigned long)get32(f+91));
         }
     }
+    else if(op==MANIFEST_OP) {
+        // Operator-signed manifest for the next WINDOW_START of this session.
+        sessionManifestReady=false;
+        if(offset || body!=MANIFEST_BYTES)result=FORMAT;
+        else if(session.state!=IDLE)result=ORDER;
+        else if(OTA_SIGNING::policy()==OTA_SIGNING::Policy::Unreadable)result=STORAGE;
+        else if((result=verifyWithCurrentKeys(f+35))==labota::OK) {
+            memcpy(sessionManifest,f+35,MANIFEST_BYTES);sessionManifestReady=true;
+        }
+    }
     else if(op==labota::SERVE_SOURCE) {
         // Signed by the controller, after the signed manifest of this session.
         result=offset || win->state==IDLE || !win->manifest.size?ORDER:
@@ -876,7 +1024,8 @@ bool handle(const uint8_t* f,size_t n) {
     }
     else if(op==WINDOW_START) {
         serveSource.clear(); // a new manifest needs a new serving authorisation
-        result=offset || session.state!=IDLE?ORDER:win->start(f+35,body);
+        if(offset || session.state!=IDLE)result=ORDER;
+        else if((result=signedWindowStart(f+35,body))==labota::OK)result=win->start(f+35,body);
     }
     else if(op==WINDOW_DATA) {
 #ifdef RFOTA_DIAGNOSTICS
@@ -895,13 +1044,22 @@ bool handle(const uint8_t* f,size_t n) {
 #endif
     }
     else if(op==WINDOW_FINISH)result=body || offset!=win->manifest.size?FORMAT:win->finish();
-    else if(op==WINDOW_ACTIVATE)result=win!=&pages?ORDER:body || offset!=pages.manifest.size?FORMAT:
-        markRadioActivation()?pages.activate():STORAGE;
+    else if(op==WINDOW_ACTIVATE) {
+        if(win!=&pages)result=ORDER;
+        else if(body || offset!=pages.manifest.size)result=FORMAT;
+        else if((result=signedActivation())==labota::OK)result=markRadioActivation()?pages.activate():STORAGE;
+    }
     else if(op==START) {
         WindowManifest saved;uint32_t committed;
-        result=pages.state!=IDLE || pageStorage.load(saved,committed)?labota::BUSY:session.accept(op,offset,f+35,body);
+        if((result=legacyAllowed())!=labota::OK) {}
+        else result=pages.state!=IDLE || pageStorage.load(saved,committed)?labota::BUSY:session.accept(op,offset,f+35,body);
     }
-    else if(op==ABORT && !body)result=win->discard();
+    else if(op==ACTIVATE && (result=legacyAllowed())!=labota::OK) {}
+    else if(op==ABORT && !body) {
+        // The signed manifest of a discarded transfer goes with it.
+        result=win->discard();
+        if(result==labota::OK && !clearStoredManifest(storedManifestName()))result=STORAGE;
+    }
     else result=session.accept(op,offset,f+35,body);
     // A burst carries no per-block ACK. Its bitmap query reports all holes.
     if(op==WINDOW_DATA)return true;

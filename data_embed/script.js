@@ -293,6 +293,7 @@ function loadSettings(settings) {
             : "No route key installed";
     updateKeyLength("remoteManagement.authSecret");
     updateKeyLength("remoteManagement.routeKey");
+    showSigningSettings(settings.otaSigning);
 
     // NTP
     document.getElementById("ntp.server").value                         = settings.ntp.server;
@@ -359,6 +360,84 @@ function saveRemoteKey(kind) {
             showToast(label + fingerprintText(text));
         })
         .catch(() => alert("Key not saved: the station did not answer."));
+}
+
+// Operator keys that sign radio update images. Saved at once, like the keys above.
+function signingKeyText(key) {
+    return key && key.id ? "Key id " + key.id + " installed" + fingerprintText(key.fingerprint) : "No key installed";
+}
+function signingPolicyText(signing) {
+    if (signing.unreadable) return "The signing settings cannot be read: radio updates are refused.";
+    return signing.required
+        ? "Radio updates are accepted only with a manifest signed by an installed key."
+        : "Unsigned radio updates are still accepted.";
+}
+function showSigningSettings(signing) {
+    const block = document.getElementById("otaSigning.block");
+    if (!block) return;
+    block.hidden = !(signing && signing.supported);
+    if (block.hidden) return;
+    [1, 2].forEach((slot) => {
+        document.getElementById("otaSigning.id" + slot).value = "";
+        document.getElementById("otaSigning.key" + slot).value = "";
+        document.getElementById("otaSigning.status" + slot).textContent = signingKeyText(signing.keys && signing.keys[slot - 1]);
+    });
+    document.getElementById("otaSigning.required").checked = !!signing.required;
+    const status = document.getElementById("otaSigning.policyStatus");
+    status.textContent = signingPolicyText(signing);
+    status.classList.toggle("text-danger", !!signing.unreadable);
+}
+function postSigning(kind, key) {
+    const body = new FormData();
+    body.append("kind", kind);
+    body.append("key", key);
+    return fetch("/remote-key", { method: "POST", body }).then(async (response) => {
+        const text = await response.text();
+        if (!response.ok) throw new Error(text);
+        return text;
+    });
+}
+function saveSigningKey(slot) {
+    const id = document.getElementById("otaSigning.id" + slot).value.trim();
+    const key = document.getElementById("otaSigning.key" + slot).value.trim();
+    if (!/^[0-9]+$/.test(id) || Number(id) < 1 || Number(id) > 255) {
+        alert("Key not saved: the key id is a number from 1 to 255.");
+        return;
+    }
+    if (key.length !== 43) {
+        alert("Key not saved: a public key is exactly 43 characters (" + key.length + " entered).");
+        return;
+    }
+    postSigning("sign" + slot, id + ":" + key)
+        .then((fingerprint) => {
+            const text = signingKeyText({ id: Number(id), fingerprint });
+            document.getElementById("otaSigning.status" + slot).textContent = text;
+            document.getElementById("otaSigning.id" + slot).value = "";
+            document.getElementById("otaSigning.key" + slot).value = "";
+            showToast("Signing key " + slot + ": " + text);
+        })
+        .catch((e) => alert("Key not saved: " + (e.message || "the station did not answer.")));
+}
+function clearSigningKey(slot) {
+    if (!confirm("Remove signing key " + slot + "? Images signed with it are refused at once, including transfers in progress.")) return;
+    postSigning("sign" + slot, "clear")
+        .then(() => {
+            document.getElementById("otaSigning.status" + slot).textContent = "No key installed";
+            showToast("Signing key " + slot + " removed");
+        })
+        .catch((e) => alert("Key not removed: " + (e.message || "the station did not answer.")));
+}
+function saveSigningPolicy(input) {
+    const required = input.checked;
+    postSigning("signPolicy", required ? "on" : "off")
+        .then(() => {
+            document.getElementById("otaSigning.policyStatus").textContent = signingPolicyText({ required });
+            showToast(required ? "Signed images required" : "Unsigned images accepted");
+        })
+        .catch((e) => {
+            input.checked = !required;
+            alert("Policy not saved: " + (e.message || "the station did not answer."));
+        });
 }
 
 function generateRemoteAuthSecret(fieldId = "remoteManagement.authSecret") {

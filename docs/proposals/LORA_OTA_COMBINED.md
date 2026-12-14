@@ -1,6 +1,6 @@
 ---
 title: "Firmware updates over LoRa — a combined approach"
-subtitle: "Proposal of 7 November 2026, status updated 14 December 2026"
+subtitle: "Proposal of 7 November 2026, status updated 14 December 2026 (signed manifest)"
 lang: en
 geometry: margin=2cm
 ---
@@ -29,7 +29,11 @@ the next local reflash.
   confirmation. The trial covered this direct link.
 - **Authorisation.** The serving station supplies the bytes. Graywolf
   authorises the target and the image by SHA-256 and signs activation.
-  The operator-signed package manifest remains a separate item in the plan.
+  Local development builds add an operator-signed package manifest
+  (Ed25519): a station that requires it refuses any image the operator did
+  not sign, whichever station supplies the bytes, and checks the key again
+  at resume, activation and reactivation. Validated on the bench on
+  14 December 2026, including a served update from a depot.
 - **Additional command features.** Signed restart is available. The
   [Graywolf pre-release](https://github.com/moricef/graywolf/releases/tag/rxt-af58bd56)
   persists command counters per key and can resynchronise with stations
@@ -64,7 +68,7 @@ transfers, multiple relays, range and operation on a busy APRS channel untested.
 | Transport to one station | The page transfer above | Tested on the bench |
 | Payload | Delta (detools/bsdiff, then xz with an 8 KB dictionary) for the application; codec and model sent whole; compressed pages as the fallback for a complete image | Delta sizes measured on real builds; not run on a board |
 | Firmware layout | Application, model and codec in separate partitions, each with an A and a B copy | To be agreed |
-| Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | Served updates use controller authorisation today; package signatures and key management remain open |
+| Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | Signed manifest (Ed25519, two station key slots, local key changes only) validated on the bench; key renewal over radio and refusal of older versions remain open |
 | Several stations at once | Broadcast with forward error correction, beside the acknowledged transfer | Later |
 
 ### Measured patch sizes
@@ -200,8 +204,9 @@ file and the image read back over USB. The check sent no firmware.
 1. Agree the partition layout and the maximum model size for each board.
    The design needs room for delta updates and a larger image depot.
 2. Repeat the radio check after an over-the-air install and on the other boards.
-   Define the operator-signed package manifest and check the delta base
-   against the running image before applying a patch.
+   Check the delta base named by the signed manifest against the running
+   image before applying a patch (the manifest reserves the field; delta
+   packages are refused until then).
 3. Apply the delta in order into the inactive slot over the page transport,
    with resume by patch position. Evaluate `esp_delta_ota` with the Arduino
    core and verify the resulting image on hardware.
@@ -212,7 +217,7 @@ file and the image read back over USB. The check sent no firmware.
 ## Open points
 
 - Partition sizes, model limit and the codec module interface.
-- Signature scheme and key handling.
+- Key renewal over radio, and whether to refuse images older than the running one.
 - Cost of the initial 60-second report interval on different radio profiles.
 - SNR thresholds for choosing SF7, SF9 or SF10.
 - Field trials: accessible sites first, never a site that will be out of reach.
