@@ -23,6 +23,7 @@
 #include "window_flash_store.h"
 #include "serve_source.h"
 #include "serve_engine.h"
+#include "serve_reports.h"
 #include "depot_flash.h"
 #if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
 #include "hal/usb_serial_jtag_ll.h"
@@ -53,6 +54,8 @@ labota::ServeSource serveSource;
 // by the controller in this station's session).
 constexpr uint8_t SERVE=37,SERVE_STATUS=38,SERVE_STOP=39,RESTART=40,DEPOT_SELECT=41,DEPOT_STATUS=42;
 labota::ServeEngine server;
+ServeReports reports;
+bool serving=false;
 struct PartitionServeIo : labota::ServeIo {
     const esp_partition_t* part=nullptr;
     bool read(uint32_t offset,uint8_t* out,size_t size) override {
@@ -105,19 +108,29 @@ bool aprsProfileSelected=false;
 // USB bench bridge. The PC runs the transfer client and this node only
 // carries its frames, as the dedicated bridge firmware did. While it is on,
 // the node behaves as busy: no beacon, digipeating or APRS-IS from RF.
+// WATCH forwards only SERVE_STATUS to USB. Ordinary APRS runs on the
+// station's own radio settings and the bridge cannot transmit in this mode.
+bool bridgeWatch=false;
 bool bridgeOn=false;int bridgeIndex=-1;uint32_t bridgeLast=0;
 RadioProfile bridgeProfiles[2]={{434100000,125000,12,5,2},{434500000,500000,7,5,2}};
 constexpr uint32_t BRIDGE_IDLE_MS=300000;
 bool nodeTransferActive() {
     return armed||pending||profile.mode!=ProfileLease::NORMAL||session.state!=IDLE||pages.state!=IDLE||depotPages.state!=IDLE||RF_ROUTE::busy();
 }
+bool canWatch() {
+    auto rx=LoRa_Utils::otaServiceProfile();
+    rx.power=bridgeProfiles[0].power; // RX does not depend on TX power
+    return rx==bridgeProfiles[0] && !nodeTransferActive() && Config.digi.ecoMode==0;
+}
 bool bridgeApply(int index) {
+    bridgeWatch=false;
     bool ok=!nodeTransferActive() && LoRa_Utils::setBridgeProfile(bridgeProfiles[index]);
     if(ok) {bridgeOn=true;bridgeIndex=index;bridgeLast=millis();}
     else if(bridgeOn) {LoRa_Utils::setOtaFastProfile(false);bridgeOn=false;}
     return ok;
 }
 void bridgeStop() {
+    bridgeWatch=false;
     if(bridgeOn)LoRa_Utils::setOtaFastProfile(false);
     bridgeOn=false;
 }
@@ -145,6 +158,13 @@ bool bridgeCommand(const char* line) {
 #else
         if(ok) {Serial.flush();Serial.updateBaudRate(baud);}
 #endif
+    } else if(!strcmp(line,"BRIDGE WATCH?")) {
+        Serial.println(canWatch()?"BRIDGE WATCH AVAILABLE":"BRIDGE WATCH UNAVAILABLE");
+    } else if(!strcmp(line,"BRIDGE WATCH")) {
+        if(canWatch() && (bridgeWatch || (bridgeOn && LoRa_Utils::setOtaFastProfile(false)))) {
+            bridgeOn=false;bridgeIndex=-1;bridgeWatch=true;bridgeLast=millis();
+            Serial.println("BRIDGE WATCH OK");
+        } else Serial.println("BRIDGE WATCH ERROR");
     } else if(!strcmp(line,"BRIDGE OFF")) {
         bridgeStop();bridgeIndex=-1;Serial.println("BRIDGE OFF OK");
     } else if(!strcmp(line,"RADIOSERVICE")) {
@@ -238,6 +258,21 @@ bool radioStateReply(const uint8_t* request,Status result) {
     uint8_t digest[32];if(!REMOTE_AUTH::otaTag(f,72,digest))return false;
     memcpy(f+72,digest,16);return LoRa_Utils::sendOtaFrame(f,sizeof f);
 }
+void sendServeStatus(const uint8_t* recipient,uint32_t offset,Status result,bool report) {
+    uint8_t frame[71]{};
+    memcpy(frame,"\x3c\xff\x7e\x02",4);frame[4]=ACK;
+    memcpy(frame+5,nonce,8);put32(frame+13,offset);frame[18]=20;
+    memcpy(frame+19,Config.callsign.c_str(),std::min(size_t(8),size_t(Config.callsign.length())));
+    memcpy(frame+27,recipient,8);frame[35]=SERVE_STATUS;frame[36]=result;
+    put32(frame+37,session.written);
+    frame[41]=server.state;frame[42]=server.failure;put32(frame+43,server.position);
+    put32(frame+47,server.total);put32(frame+51,server.repairs);
+    uint8_t digest[32];
+    if(REMOTE_AUTH::otaTag(frame,55,digest)) {
+        memcpy(frame+55,digest,16);
+        LoRa_Utils::sendOtaFrame(frame,sizeof frame,report);
+    }
+}
 void reply(const uint8_t* request,Status result) {
     uint8_t frame[160]{};memcpy(frame,"\x3c\xff\x7e\x02",4);frame[4]=ACK;
     memcpy(frame+5,nonce,8);memcpy(frame+13,request+13,4);
@@ -285,9 +320,7 @@ void reply(const uint8_t* request,Status result) {
         return;
     }
     if(request[4]==SERVE_STATUS) {
-        frame[41]=server.state;frame[42]=server.failure;put32(frame+43,server.position);
-        put32(frame+47,server.total);put32(frame+51,server.repairs);frame[18]=20;uint8_t digest[32];
-        if(REMOTE_AUTH::otaTag(frame,55,digest)) {memcpy(frame+55,digest,16);LoRa_Utils::sendOtaFrame(frame,71);}
+        sendServeStatus(request+19,get32(request+13),result,false);
         return;
     }
     if(request[4]==NETWORK_STATUS) {
@@ -306,6 +339,8 @@ void reply(const uint8_t* request,Status result) {
         }
         return;
     }
+    if(request[4]==GET_STATUS && get32(request+13)==SERVE_REPORTS_V1 && result==labota::OK)
+        put32(frame+37,SERVE_REPORTS_V1);
     frame[41]=pending?1:0;
     const esp_partition_t* running = esp_ota_get_running_partition();
     put32(frame+42,running->address);
@@ -318,6 +353,7 @@ void reply(const uint8_t* request,Status result) {
     memcpy(frame+len,digest,16);LoRa_Utils::sendOtaFrame(frame,len+16);
 }
 void cancel() {
+    reports={};
     session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();server.stop();
     pages.suspend(); // retain the durable checkpoint for a fresh authenticated session
     depotPages.suspend();win=&pages;
@@ -397,7 +433,7 @@ void serialCommands() {
     // Keep re-arming while bridging (frames received over the air are also
     // reported on USB) and shortly after a command, until any parked reply
     // has left.
-    if(bridgeOn || (lastLineAt && millis()-lastLineAt<200)) kickUsbTx();
+    if(bridgeOn || bridgeWatch || (lastLineAt && millis()-lastLineAt<200)) kickUsbTx();
 }
 }
 namespace RF_OTA {
@@ -448,9 +484,9 @@ bool forwardRendezvousControl(const String& input) {
             rendezvousRecipient,local.c_str(),wire))return false;
     return LoRa_Utils::sendOtaFrame(reinterpret_cast<const uint8_t*>(wire.data()),wire.size(),true);
 }
-bool bridgeActive() {return bridgeOn;}
+bool bridgeActive() {return bridgeOn || bridgeWatch;}
 bool bridgeFrame(const uint8_t* f,size_t n,float rssi,float snr,float fo) {
-    if(!bridgeOn)return false;
+    if(!bridgeOn && !(bridgeWatch && n==71 && !memcmp(f,"\x3c\xff\x7e\x02\x80",5) && f[35]==SERVE_STATUS))return false;
     static char text[3+2*255+1];
     memcpy(text,"RX ",3);size_t count=n<255?n:255;
     for(size_t i=0;i<count;i++)snprintf(text+3+2*i,3,"%02x",f[i]);
@@ -614,10 +650,20 @@ void tick() {
         LoRa_Utils::setRendezvousProfile(rendezvous.radio,false);
         rendezvousRecipient[0]=0;
     }
-    if(server.active()) {
-        server.tick(millis(),serverIo);
+    if(serving) {
+        if(server.active() && reports.page(server,millis())) {
+            // Keep the transfer lease and the target session alive. Only the
+            // physical radio switches, between two fully acknowledged pages.
+            if(LoRa_Utils::setOtaFastProfile(false))
+                sendServeStatus(peer,++reports.sequence,labota::OK,true);
+            if(!LoRa_Utils::setOtaFastProfile(true)) {
+                server.failure=ServeEngine::SEND;server.state=ServeEngine::FAILED;
+            }
+        }
+        if(server.active())server.tick(millis(),serverIo);
         lastPacket=millis();profile.activity(lastPacket);
         if(!server.active()) {
+            serving=false;
             Serial.printf("[RFOTA] Serving ended state=%u failure=%u written=%lu repairs=%lu\n",server.state,server.failure,
                 (unsigned long)server.lastWritten,(unsigned long)server.repairs);
             if(profile.mode==ProfileLease::FAST)profile.requestReturn(millis());
@@ -636,6 +682,11 @@ void tick() {
         if(previous==ProfileLease::FAST)cancel(); // inactivity abandons the session
         Serial.println("[RFOTA] Configured radio profile restored");
     }
+    if(armed && !serving && profile.mode==ProfileLease::NORMAL && reports.terminalDue(millis())) {
+        sendServeStatus(peer,++reports.sequence,labota::OK,true);
+        reports.sentFinal(millis());
+    }
+    if(bridgeWatch && uint32_t(millis()-bridgeLast)>7200000U)bridgeStop();
     if(bridgeOn && uint32_t(millis()-bridgeLast)>BRIDGE_IDLE_MS) {
         bridgeStop();Serial.println("[RFOTA] Bridge idle: configured radio profile restored");
     }
@@ -800,7 +851,8 @@ bool handle(const uint8_t* f,size_t n) {
         // target's durable offset 4, reply timeout in ms 4. The image may be
         // the running application or a complete depot slot.
         uint32_t size=get32(f+51);
-        if(body!=64 || offset)result=FORMAT;
+        const bool report=body==65 && f[99]==1 && profile.mode==ProfileLease::FAST;
+        if((body!=64 && !report) || offset)result=FORMAT;
         else if(server.active() || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE || RF_ROUTE::busy())result=labota::BUSY;
         else if(!(serverIo.part=servedImage(f+55,size,get32(f+87))))result=VERIFY;
         else {
@@ -810,6 +862,10 @@ bool handle(const uint8_t* f,size_t n) {
             if(address(f+35,name) && !Config.tacticalCallsign.isEmpty())name=Config.tacticalCallsign;
             uint8_t self[8]{};memcpy(self,name.c_str(),std::min(size_t(8),size_t(name.length())));
             result=server.begin(self,f+35,f+43,size,get32(f+91),get32(f+95))?labota::OK:FORMAT;
+            if(result==labota::OK) {
+                serving=true;
+                reports.begin(report,millis(),server.position);
+            }
             if(result==labota::OK)Serial.printf("[RFOTA] Serving %lu bytes from %lu\n",(unsigned long)size,(unsigned long)get32(f+91));
         }
     }

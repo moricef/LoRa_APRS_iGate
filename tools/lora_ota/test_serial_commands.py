@@ -38,7 +38,7 @@ uint32_t now = 1;
 uint32_t millis() { return now; }
 unsigned kicks = 0;
 void kickUsbTx() { ++kicks; }
-bool bridgeOn = false;
+bool bridgeOn = false, bridgeWatch = false;
 '''
         harness += function
         harness += r'''
@@ -66,6 +66,7 @@ int main() {
     bridgeOn = false; Serial.input = "PROFILE 0\n"; serialCommands(); assert(kicks == k + 3);
     now += 150; serialCommands(); assert(kicks == k + 4);
     now += 100; serialCommands(); assert(kicks == k + 4);
+    bridgeWatch = true; serialCommands(); assert(kicks == k + 5);
 }
 '''
         with tempfile.TemporaryDirectory() as folder:

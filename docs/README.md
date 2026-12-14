@@ -34,13 +34,15 @@ une décision de format ni une validation de la chaîne complète de relayage.
 Les tailles avec RXT sont des estimations distinctes des essais de codec.
 
 [Mises à jour par LoRa : approche combinée](proposals/LORA_OTA_COMBINED.md) · [PDF](proposals/LORA_OTA_COMBINED.pdf)
-(en anglais), état au 13 décembre 2026. Couvre le transport par pages, les
+(en anglais), état au 14 décembre 2026. Couvre le transport par pages, les
 mises à jour servies entre voisins directs, le dépôt d’images et la vérification
 par radio du SHA-256 renvoyé par `HELLO` sur Heltec V3.2 après installation
-USB. Les travaux proposés portent sur les partitions, le différentiel et
-les campagnes automatiques.
+USB. Le suivi sur le profil normal est implémenté dans les versions locales.
+Le banc a validé le retour au profil normal après perte de rapports.
 
-[Station qui sert sa propre image à un voisin](proposals/LORA_OTA_SERVE.md) (en anglais) : conception retenue le 10 décembre 2026, branche `feature/ota-serve`.
+[Transfert servi entre voisins et rapports de progression](proposals/LORA_OTA_SERVE.md)
+(en anglais). Décrit la négociation du suivi avec Graywolf, la reprise du
+service APRS par le contrôleur et le retour au profil de transfert.
 
 [OTA LoRa expérimental](proposals/LORA_OTA_BENCH_fr.md) : banc autonome,
 puis intégration iGate avec armement radio, confirmation du démarrage
@@ -85,6 +87,7 @@ spécification actuelle.
 | 11 novembre 2026 | [Reprise OTA sur la liaison relayée et atténuée](tests/2026-11-11/OTA_PROFILE_RECOVERY_ATTENUATED_fr.md) · [English](tests/2026-11-11/OTA_PROFILE_RECOVERY_ATTENUATED.md) : cinq passages ciblés avec la console de MLV-15 ; deux échantillons de 64 Ko vérifiés après reprise durable, trois échecs sur le trajet retour rapide ; retour au profil normal corrigé et vérifié |
 | 13 novembre 2026 | [Transfert OTA d'une image complète par un relais](tests/2026-11-13/VALIDATION_OTA_IMAGE_COMPLETE_20261113_fr.md) · [English](tests/2026-11-13/FULL_IMAGE_RELAYED_OTA_VALIDATION_20261113_en.md) : image de 1 782 064 octets vérifiée sans activation, avec reprise après une perte de liaison |
 | 14 novembre 2026 | [Cycle OTA complet par un relais](tests/2026-11-14/VALIDATION_CYCLE_OTA_COMPLET_20261114_fr.md) · [English](tests/2026-11-14/FULL_RELAYED_OTA_CYCLE_VALIDATION_20261114_en.md) : montage, préparation, commande du client Python, résultats et preuves horodatées ; image complète vérifiée et activée, rollback automatique, seconde activation et confirmation finale |
+| 14 décembre 2026 | [Rapports OTA sur le profil normal](tests/2026-12-14/RAPPORTS_OTA_fr.md) · Transfert depuis un dépôt, reprise du suivi, réception APRS et contrôle final |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans

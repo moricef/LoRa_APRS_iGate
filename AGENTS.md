@@ -42,6 +42,16 @@ du firmware se font sur `experiment/lora-ota`, d'où proviennent les firmwares
 publiés et installés. Ne reporter un changement sur `rxt` que sur demande
 explicite de l'utilisateur.
 
+## Validation des évolutions OTA radio
+
+Consigne du 14 décembre 2026. Traiter une seule fonctionnalité OTA à la fois,
+y compris lorsqu’elle exige des changements coordonnés du firmware et de
+Graywolf. Compiler et tester sur ordinateur, puis valider sur le banc radio
+réel. Corriger les écarts et répéter les essais concernés. Consigner les
+résultats et les limites, mettre à jour la documentation et committer avant
+de commencer la fonctionnalité suivante. Si le banc est indisponible, noter
+le test en attente et suspendre la suite du chantier OTA.
+
 ## Respect du périmètre demandé
 
 Quand l'utilisateur fournit un texte à lire ou à analyser, l'agent doit se

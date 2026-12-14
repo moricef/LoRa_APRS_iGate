@@ -1,6 +1,6 @@
 ---
 title: "Firmware updates over LoRa — a combined approach"
-subtitle: "Proposal of 7 November 2026, status updated 13 December 2026"
+subtitle: "Proposal of 7 November 2026, status updated 14 December 2026"
 lang: en
 geometry: margin=2cm
 ---
@@ -9,14 +9,14 @@ geometry: margin=2cm
 
 Page transfer through a relay and operator-led updates between direct
 neighbours are available. An 8 MB station can also store and serve an image
-for another board model. Delta updates, progress reports on the normal APRS
-profile during a served transfer, and automatic campaigns remain planned.
+for another board model. Local development builds support progress reports
+on the normal profile. Delta updates and automatic campaigns remain planned.
 
 The next design decision is the partition table. The current radio update
 mechanism cannot change it, so sites will keep their installed layout until
 the next local reflash.
 
-## Implemented by 13 December 2026
+## Implemented by 14 December 2026
 
 - **Served updates.** Graywolf's **Served by** option lets the operator select
   a station to serve its running image to a direct neighbour of the same
@@ -83,10 +83,23 @@ keeps format changes small.
 ## Two ways to run a campaign
 
 **Piloted.** Available for direct neighbours. The operator updates a first
-digipeater, then tells it to serve a station it hears well. The planned
-progress, repair and error reports will let the serving digipeater report
-back on the normal profile during the transfer and free the controller's
-radio for other traffic.
+digipeater, then tells it to serve a station it hears well. In the 14 December
+development builds, the serving station briefly returns to the normal profile
+at a page boundary about once a minute. It reports committed bytes and
+retransmitted blocks, then resumes the transfer. It also reports completion
+or failure. During this time the controller can process ordinary APRS traffic.
+Older combinations keep monitoring the transfer channel.
+
+On 14 December, a Heltec V3.2 served a 1,806,144-byte TTGO image from
+its depot. Graywolf accepted 17 signed reports including the final one.
+After 150 seconds without a valid report, the controller briefly listened
+for a signed page acknowledgement from the target. It resumed normal
+service within 1.2 seconds on all three occasions. APRS reception continued
+during monitoring. Graywolf verified the installed image after reboot.
+
+Image transfer through verification took 26 min 27 s compared with 22 min
+52 s on 13 December using the same profiles. The later run included 121
+retransmitted blocks. These runs cannot isolate the cost of reporting.
 
 **Automatic (proposed).** An iGate fed by MQTT or Wi-Fi receives a signed package and a
 campaign: stations, time windows, and SNR thresholds taken from RXT tuples and
@@ -192,14 +205,14 @@ file and the image read back over USB. The check sent no firmware.
 3. Apply the delta in order into the inactive slot over the page transport,
    with resume by patch position. Evaluate `esp_delta_ota` with the Arduino
    core and verify the resulting image on hardware.
-4. Add progress, repair and error reports on the normal profile during served
-   transfers so the controller can leave the transfer profile.
+4. Measure report delivery and APRS availability on other profiles and
+   under field conditions.
 5. Add broadcast with forward error correction and automatic campaigns.
 
 ## Open points
 
 - Partition sizes, model limit and the codec module interface.
 - Signature scheme and key handling.
-- Status report interval during a transfer, and its cost in transfer time.
+- Cost of the initial 60-second report interval on different radio profiles.
 - SNR thresholds for choosing SF7, SF9 or SF10.
 - Field trials: accessible sites first, never a site that will be out of reach.

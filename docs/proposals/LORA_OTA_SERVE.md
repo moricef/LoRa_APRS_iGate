@@ -1,17 +1,17 @@
 ---
-title: "A station serving its own image to a neighbour"
-subtitle: "Design agreed 10 December 2026, branch feature/ota-serve"
+title: "Serving an application image to a neighbour"
+subtitle: "Design agreed 10 December 2026, implementation updated 14 December 2026"
 lang: en
 ---
 
 ## Goal
 
-A station B that runs a confirmed image sends that image to a neighbour C.
+Station B sends its running image or a complete image from its depot to neighbour C.
 The controller A (Graywolf and its bridge board) authorises the update and
 activates it, but does not send the image bytes and does not stay on the
 transfer profile while B sends them. B never holds C's command key.
 
-## What exists today
+## Original controller-driven transfer
 
 Graywolf drives the whole transfer (`nativeEngine.update`,
 `pkg/radioota/native.go`): HELLO, `WINDOW_START` carrying the manifest (size,
@@ -30,9 +30,10 @@ A station updated by radio knows the size and SHA-256 of its running image
 
 ## Design
 
-1. Graywolf, on the normal profile and through the existing route if C is out
-   of A's range, opens C's session (HELLO) and sends the signed manifest
-   (`WINDOW_START`).
+1. Graywolf opens authenticated sessions with C and B on the normal profile.
+   All three radios switch to the transfer profile before Graywolf sends
+   the signed manifest (`WINDOW_START`) to C. Served transfers require a
+   direct link. A route through a relay is unsupported.
 2. Graywolf sends C a new signed command naming B as the serving source for
    this session. From then on C also accepts, from B only, untagged
    `WINDOW_DATA`, `WINDOW_QUERY`, `WINDOW_FINISH` and `RETURN_NORMAL` frames
@@ -40,30 +41,50 @@ A station updated by radio knows the size and SHA-256 of its running image
    key. The authorisation ends with the session.
 3. Graywolf sends B a signed command (B's key) with C's address, the session
    nonce, the manifest and the transfer profile. B accepts it only if the
-   manifest matches its running image (size, SHA-256, board ID).
-4. B and C use the transfer profile; A goes back to the normal profile. B runs
-   the page, query and repair loop, reading pages from its running partition.
+   manifest matches its running image or a complete image in its depot
+   (size, SHA-256, board ID).
+4. B sends pages, queries C for missing blocks and repairs them. A can
+   return to the normal profile when both A and B support reports.
 5. B ends with `WINDOW_FINISH` (C checks the SHA-256) and `RETURN_NORMAL`, and
    reports the result to the controller on the normal profile.
-6. Graywolf checks C (HELLO) and sends the signed `WINDOW_ACTIVATE` and
-   `CONFIRM`, as today.
+6. Graywolf requires a signed `WINDOW_FINISH` reply from C on the normal
+   profile before activation. It then verifies the boot and confirms C.
 
 Untagged frames can only write data that the final SHA-256 check then accepts
 or rejects. A forged frame can make the transfer fail; it cannot get an image
 activated.
 
-## Open points
+## Progress on the normal profile
 
-- Size of B's image when B was installed by USB, without a radio manifest:
-  read it from the image header and hash the partition.
-- How B and C enter and leave the transfer profile without A.
-- What B reports, how often, and on which profile.
-- Bench test needs three boards, or the bridge board as B serving its own
-  image to one other board.
+Graywolf probes B with `GET_STATUS` at offset `0x53525601`. A capable B
+returns that value in the written field. A's USB bridge answers
+`BRIDGE WATCH?` when its own RX settings match the normal profile. With both
+capabilities, Graywolf appends a byte of 1 to the 64-byte `SERVE` body.
+Without either capability it keeps the original body and listens to C's
+authenticated ACKs on the transfer profile. C needs no firmware change.
 
-## Steps
+In `BRIDGE WATCH`, A resumes normal APRS processing. Its USB port stays
+reserved for the job. At the first completed page after 60 seconds, B
+briefly selects its service profile to send an authenticated `SERVE_STATUS`
+and immediately restores the transfer profile. C keeps its profile and
+session. The report uses B's session nonce and key, an increasing sequence
+in the offset field, state, failure code, committed bytes, total bytes and
+cumulative retransmitted blocks. Completion and failure are reported twice,
+with a 1.5 second gap. A report alone cannot authorise activation.
 
-1. Target: serving-source authorisation and untagged frames from that source.
-2. Serving station: signed serve command and the page loop from flash.
-3. Graywolf: serve mode in the engine and the OTA window.
-4. Bench test, then a field test with Jon N7UV.
+Graywolf ignores malformed, stale and unauthenticated reports. After 150
+seconds of silence it resumes listening to C on the transfer profile.
+As soon as a signed page acknowledgement from C confirms further progress,
+A returns to the normal profile if more pages remain. The sequence number
+and retransmission count are retained across this check.
+A pause or server restart request also returns A to the transfer profile so it can
+send a signed order during B's existing listening windows.
+
+## Validation
+
+The [14 December bench test](../tests/2026-12-14/RAPPORTS_OTA_fr.md)
+verified two complete transfers from a Heltec depot to a TTGO target.
+After the controller recovery fix, three gaps in the signed reports
+triggered brief checks on the transfer profile. Each check returned to
+the service profile in less than 1.2 seconds. The controller received
+APRS traffic while monitoring. Field performance remains unmeasured.
