@@ -90,6 +90,19 @@ dans l’autre emplacement est refusée tant que l’unicité de l’identifiant
 peut être vérifiée. BALEST porte ensuite le build normal corrigé
 (SHA-256 `8c1cc05f…`), clé 1 réinstallée, politique `required`.
 
+## Par un relais — 15 décembre 2026
+
+F4MLV-2 contrôleur, GENATX (F4MLV-15) relais, BALEST cible en signature
+obligatoire, clé de route commune `ad6579`. Graywolf a configuré la route
+par commandes signées (`OTA ROUTE RELAY F4MLV-2>F4MLV-16`,
+`OTA ROUTE TARGET VIA F4MLV-15`). Le manifeste a traversé le relais dans
+une trame de 248 octets ; BALEST l’a vérifié (`op=43 status=0`), puis a
+accepté `WINDOW_START`. Image TTGO de 1 832 768 octets (SHA-256
+`8c1cc05f…`) transférée par le relais en 3 690 s jusqu’à la vérification,
+soit environ 500 octets par seconde, sans réparation ni perte de liaison ;
+activation, confirmation radio et relecture finale réussies (`0x10000`,
+`pending=false`). GENATX a repris son service APRS ordinaire.
+
 ## Coût en flash
 
 Le module ajoute environ 20 Ko par carte : TTGO 1 808 976 → 1 829 312
@@ -103,8 +116,8 @@ complète laisse 133 824 octets libres dans un emplacement de 1 966 080.
   écrites dans NVS, non par une corruption physique de la flash.
 - GENATX et F4MLV-2 gardent le build du 14 décembre, sans l’affichage
   corrigé d’un emplacement de clé illisible.
-- La carte QRP Labs a été compilée, non flashée. Les routes relayées ont
-  été couvertes par les tests sur ordinateur du moteur, pas sur l’air.
+- La carte QRP Labs a été compilée, non flashée. Le relais n’a été essayé
+  qu’avec un seul relais, en portée directe de la source.
 - Pendant une session OTA, la WebUI de la station refuse toute modification,
   y compris celle des clés : le retrait d’une clé pendant ces essais s’est
   fait par la console USB.
