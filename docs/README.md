@@ -2,7 +2,7 @@
 
 ## Essais expérimentaux LACF
 
-- 15 décembre 2026 — [LACF 3.0.0-dev.2, deux relais, durées en SF12 et interfaces de l’iGate](tests/2026-12-15/LACF_3_RF_fr.md).
+- 15 décembre 2026 — [LACF 3.0.0-dev.2, deux relais, durées en SF12, interfaces de l’iGate et T-Deck physique](tests/2026-12-15/LACF_3_RF_fr.md).
 
 - 14 décembre 2026 — [LACF 3.0.0-dev.2, contrôles sur ordinateur et compilation](tests/2026-12-14/LACF_3_DEV2_fr.md).
 

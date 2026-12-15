@@ -187,10 +187,54 @@ direct puis la copie relayée par GENATX. L’adaptateur a décodé cette copie
 avec son tuple RXT, puis la réponse radio de BALEST recueillie séparément
 par F4MLV-2 et GENATX.
 
-Les deux firmwares partagent le même codec C. L’essai utilise le portage
-Tracker sur ordinateur et la radio d’une TTGO. La réception et l’émission
-sur un T-Deck physique, la mémoire disponible avec l’interface graphique
-et le fonctionnement du répéteur Tracker restent à tester.
+Les deux firmwares partagent le même codec C. Cet essai utilise le portage
+Tracker sur ordinateur et la radio d’une TTGO ; le T-Deck physique est
+traité dans la section suivante.
+
+## T-Deck physique
+
+F4MLV-7, T-Deck Plus 433, build `2.13.1+dev-LACF3d2` (`7af28164`, avec
+la cartographie raster locale), `Tx frame format` LACF. F4MLV-2 en iGate
+et GENATX en relais (mode 2) portent le firmware complet
+`4.0.2RXT-LACF3-dev.2` (`b5edf0d`), relié à Graywolf par TNC2 pour
+F4MLV-2. Profil 434,100 MHz, SF12, BW 125 kHz, CR 4/5, 20 dBm, cartes à
+environ un mètre. Les consoles USB des trois appareils sont enregistrées.
+
+| Échange | Trame LACF | Équivalent texte | Résultat |
+|---|---:|---:|---|
+| Balise de F4MLV-2 (`kind=3`) | 59 o | 76 o | Décodée par le T-Deck ; station affichée sur la carte |
+| Balise Mic-E du T-Deck | 36 o | 50 o | Décodée par F4MLV-2 et GENATX, puis relayée |
+| Message de Graywolf au T-Deck | 44 o | 58 o | Affiché sur le T-Deck, direct puis relayé |
+| Accusé du T-Deck | 37 o | 51 o | Reçu par Graywolf, message marqué acquitté |
+| Message du T-Deck à Graywolf | 47 o | 61 o | Reçu par Graywolf |
+| Accusé de Graywolf au T-Deck | 37 o | 37 o | Reçu par le T-Deck, réémissions arrêtées |
+
+La copie de la balise du T-Deck relayée par GENATX porte le tuple de
+GENATX à l’indice 0 (`48 3D 36 1E`, masque `81`). Le T-Deck reçoit cette
+copie avec son bloc RXT. Les copies des messages et des accusés n’ont pas
+de tuple.
+
+Graywolf n’accuse réception d’un message reçu par TNC2 qu’avec l’option
+`-tnc2-autoack` ; sans elle, ni Graywolf ni F4MLV-2 n’émettent d’accusé.
+Avec l’option, les accusés suivent la forme reply-ack (`ackMM}AA`).
+
+La carte est restée ouverte de 12:42 à 13:08 UTC avec une balise de
+F4MLV-2 toutes les deux minutes. Aucun redémarrage n’a été enregistré
+entre 12:22 et 13:08 UTC. À chacune des cinq ouvertures suivant la
+première, la cartographie trouve 1 968 Ko de PSRAM libres après allocation
+de ses 2 304 Ko ; la DRAM libre avant ouverture reste entre 102 203 et
+102 787 octets, plus grand bloc 31 744 octets. La première ouverture
+laissait 2 362 Ko de PSRAM et 109 979 octets de DRAM ; cet écart ne s’est
+pas reproduit aux cycles suivants.
+
+Limites de cette série. Un message du T-Deck émis pendant la balise de
+GENATX n’a pas été reçu ; le Tracker émet sans attendre que le canal soit
+libre. Un accusé émis par F4MLV-2 n’a pas été reçu par le T-Deck, sans
+collision visible dans les consoles ; la réémission suivante a abouti.
+L’affichage de l’acquittement sur le T-Deck et l’abandon d’un numéro
+reply-ack déjà acquitté ont été vérifiés avec un build d’essai qui ajoute
+la correction `bea75b75` (branche `fix/message-ack`) au build ci-dessus.
+Le répéteur du Tracker n’a pas été activé.
 
 ## Portée
 
