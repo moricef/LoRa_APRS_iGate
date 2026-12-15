@@ -2,6 +2,11 @@
 
 [Français](LORA_OTA_OPERATOR_fr.md) · [English PDF](LORA_OTA_OPERATOR.pdf)
 
+> **This prototype window is superseded by Graywolf**, which signs images and
+> handles served updates and the image depot: see its
+> [radio OTA guide](https://github.com/moricef/graywolf/blob/7cac73b8/docs/handbook/Graywolf_radio_OTA_en.pdf). The window below sends no signed manifest; a
+> station that requires signed images refuses it.
+
 ![Operator window, example with no radio connection](presentations/2026-11-02/operator-en.png){width=85%}
 
 ## Regular use
