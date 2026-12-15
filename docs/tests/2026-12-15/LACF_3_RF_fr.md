@@ -4,7 +4,7 @@
 par F4MLV-2 et les 16 copies émises par GENATX. Dans les dix autres cas,
 GENATX n’a émis aucune copie pendant la fenêtre d’observation.
 
-## Montage et méthode
+## Première série à un relais
 
 | Station | Carte | Rôle |
 |---|---|---|
@@ -24,7 +24,7 @@ cas, BALEST a reçu les mêmes octets que GENATX en direct et, lorsqu’il y a
 eu relais, les mêmes octets que ceux émis par GENATX. La fenêtre de
 contrôle dure 1,6 s à partir de la commande d’émission.
 
-## Résultats
+### Résultats de la première série
 
 | Cas | Trames sources | Copies reçues | Observation |
 |---|---:|---:|---|
@@ -86,11 +86,118 @@ octets. Un premier tuple et son masque en occupent cinq de plus.
 | 251 octets | 255 octets sans ajout de tuple |
 | 252 ou 255 octets | Aucune copie, refus de relais enregistré sur GENATX |
 
+## Deux relais successifs
+
+Pour cette série, le banc instrumenté de la même révision conserve le
+profil SF7. BALEST entend la source directement. La boucle de test ne
+l’autorise à traiter pour le relais que la copie portant `GENATX*`.
+F4MLV-2 reçoit les deux copies et permet la comparaison des octets.
+Cette sélection impose l’ordre des relais.
+
+| Paquet | F4MLV-2 | GENATX | BALEST | Résultat final |
+|---|---:|---:|---:|---|
+| 03, statut en clair | 34 | 43 | 51 | Deux tuples RXT |
+| 03, statut PPM | 40 | 49 | 57 | Deux tuples RXT |
+| 03, message APRS | 41 | 45 | 49 | Aucun tuple RXT |
+| 02, natif draft 0 | 31 | 40 | 48 | Type 02 conservé |
+| 01, texte | 52 | 59 | 63 | Type 01 conservé |
+
+Tailles en octets, préfixe compris. Pour les cinq paquets, le chemin
+évolue de `WIDE1-1,WIDE2-1` à `GENATX*,WIDE2-1`, puis `GENATX,BALEST*`.
+Les trois trames de type 03 conservent les octets protégés et leur CRC.
+
+Exemple reproductible du premier statut, dans l’ordre des émissions.
+
+```text
+3cff0320822966f07000091100b45a3e4c41434633205445535420434841494e2041
+3cff0328822966f07000a02b8a85781100b45a3e4c41434633205445535420434841494e204138481a2481
+3cff0328822966f07000802b8a8578a00c67ea4c00b45a3e4c41434633205445535420434841494e204138481a245144082283
+```
+
+En comptant depuis zéro, `38 48 1A 24` reste associé à GENATX à l’indice 0.
+BALEST ajoute `51 44 08 22` à l’indice 1. Le masque passe de `81` à `83`.
+
+## Durée en SF12
+
+F4MLV-2 émet chaque paquet une fois dans chacun des trois formats, sans
+relais, à 434,100 MHz, SF12, BW 125 kHz, CR 4/5. Les deux autres cartes
+restituent le même texte pour les trois formats. L’en-tête TNC2 commun
+est `F4MLV-2>APLRG1,WIDE1-1:`. Les champs d’information sont, dans l’ordre
+du tableau,
+
+```text
+>OK
+>LoRa APRS iGate on the hill TEST LACF3
+!4251.00N/00135.00E>LoRa APRS iGate on the hill TEST
+```
+
+| Paquet | Texte 01 | Natif 02 | LACF 03 | Gain 03 sur 01 | Gain 03 sur 02 |
+|---|---:|---:|---:|---:|---:|
+| Statut court | 29 o · 1 651 ms | 18 o · 1 323 ms | 17 o · 1 323 ms | 19,9 % | ≈ 0 % |
+| Statut long | 65 o · 2 798 ms | 44 o · 2 143 ms | 35 o · 1 815 ms | 35,1 % | 15,3 % |
+| Position commentée | 78 o · 3 290 ms | 47 o · 2 307 ms | 37 o · 1 979 ms | 39,8 % | 14,2 % |
+
+Le chronomètre entoure `radio.transmit()`, hors attente du canal.
+Les pourcentages utilisent les mesures en microsecondes. Les durées incluent
+le traitement du pilote. Elles dépassent de 4,3 à 4,9 ms le temps d’antenne
+calculé pour ces neuf longueurs avec un préambule de huit symboles, un
+en-tête explicite, le CRC radio et l’optimisation bas débit. Sur ce profil,
+le calcul en microsecondes est `32768 × (20,25 + 5 × ceil((8N − 4) / 40))`
+pour N octets. Les trames de 17 et 18 octets utilisent le même nombre de
+symboles.
+
+Sur cette TTGO, le changement de SF seul dans le banc met à jour le registre
+d’optimisation bas débit sans actualiser la variable `ldroEnabled` utilisée
+par `getTimeOnAir()` de RadioLib 7.6.0. Les valeurs de cette fonction sont
+donc écartées. Le firmware complet configure aussi la bande passante.
+
+## Firmware complet sur BALEST
+
+Le binaire TTGO de 1 953 712 octets du 14 décembre, sans
+`LACF_RF_TEST`, a reçu les trois formats sur le profil SF7 du banc.
+La WebUI propose **Tx frame format** → **LACF 3.0.0-dev.2 (RF test only)**.
+La valeur 3 et les paramètres radio enregistrés ont été relus après
+redémarrage.
+
+- Les trois paquets sont restitués à l’identique sur TCP TNC2 et dans
+  `/received-packets.json` après décodage des entités HTML.
+- Un CRC invalide et un modèle inconnu ne produisent aucune entrée
+  supplémentaire sur ces deux interfaces.
+- Pour la copie de GENATX, les quatre mesures de la ligne TNC2 et de
+  `/rxt.json` concordent (−74 dBm, +12,5 dB, −445 Hz, 166 ms).
+- Dans le sens TNC2 vers radio, F4MLV-2 et GENATX reçoivent les octets
+  prédits par la référence Python, y compris après redémarrage de BALEST.
+
+La requête HTTP de sauvegarde a expiré côté client. Le contrôle porte sur
+les réglages relus et le comportement de la radio après redémarrage.
+La réception de la réponse HTTP de confirmation reste à vérifier.
+
+## Interopérabilité avec le codec Tracker
+
+Le portage Tracker `c10b26b9` a été compilé pour `ttgo_t_deck_plus_433`
+et `ttgo-t-beam-v1_2`. Son adaptateur exécuté sur ordinateur a restitué
+les 14 495 paquets TNC2 du corpus. Il décode les 546 trames valides du
+fichier `vectors_hb3_v2.txt` et rejette les 51 trames invalides ainsi que les
+537 trames dev.1 des fichiers de contrôle.
+
+F4MLV-2 a transmis les octets préparés par cet adaptateur avec la
+destination échappée `APLVGL` et les quatre octets de capacités. Ces octets
+correspondent à la référence Python. BALEST a livré sur TNC2 le paquet
+direct puis la copie relayée par GENATX. L’adaptateur a décodé cette copie
+avec son tuple RXT, puis la réponse radio de BALEST recueillie séparément
+par F4MLV-2 et GENATX.
+
+Les deux firmwares partagent le même codec C. L’essai utilise le portage
+Tracker sur ordinateur et la radio d’une TTGO. La réception et l’émission
+sur un T-Deck physique, la mémoire disponible avec l’interface graphique
+et le fonctionnement du répéteur Tracker restent à tester.
+
 ## Portée
 
-L’essai couvre un saut radio réel sur un seul profil. Il ne mesure ni
-la portée, ni le taux de perte en exploitation, ni la précision des
-mesures RXT. Le renouvellement horaire des capacités, les services réseau
-et les cartes QRP Labs restent à vérifier séparément.
+Les trois cartes sont à portée directe sur le banc. Ces séries ne mesurent
+ni les pertes en exploitation, ni la précision des capteurs, ni la durée
+moyenne sur un réseau. La sélection des relais, le renouvellement horaire
+des capacités, les services externes et les cartes QRP Labs restent à
+évaluer en conditions d’exploitation.
 
 [Contrôles sur ordinateur et compilation du 14 décembre](../2026-12-14/LACF_3_DEV2_fr.md)
