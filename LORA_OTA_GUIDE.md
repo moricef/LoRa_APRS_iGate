@@ -4,6 +4,12 @@
 
 [Français](LORA_OTA_GUIDE_fr.md)
 
+> **Graywolf is now the reference controller** for radio updates: signed
+> images, served updates, image depot and progress reports. See its
+> [radio OTA guide](https://github.com/moricef/graywolf/blob/7cac73b8/docs/handbook/Graywolf_radio_OTA_en.pdf). The `send_integrated.py` client described
+> here sends no signed manifest: a station that requires signed images
+> refuses it.
+
 For experimental branch `experiment/lora-ota`, checked against
 `tools/lora_ota/send_integrated.py`. These examples cover the TTGO LoRa32
 V2.1 / SX1278 bench, not every board available in the public Web Flasher.
@@ -101,6 +107,27 @@ for name in ('OTA_KEY', 'OTA_ROUTE_KEY'):
         out.write(key)
 PY
 ```
+
+### Operator signing keys on the station
+
+Firmware from pre-release `fw-ota2.3-20261215` or later checks images signed
+with the operator's Ed25519 key. Keys are installed only locally, never by
+radio:
+
+- **WebUI**, *Radio update signing keys*: enter the key id and the
+  43-character public key copied with **Copy public key** in Graywolf, then
+  **Save key**. Check that the fingerprint shown matches the one Graywolf
+  shows. Two slots allow a key change.
+- **USB console**: `OTASIGNKEY <1|2> <id> <public key>`,
+  `OTASIGNKEY <1|2> CLEAR`, and `OTASIGN?` for the policy, key ids and
+  fingerprints.
+
+*Require an operator-signed image for every radio update* (console:
+`OTASIGNREQUIRE ON|OFF`) makes the station refuse unsigned transfers;
+without it, unsigned images are still accepted. Signing settings reported as
+unreadable block every radio update until they are saved again. Keep the
+backup exported from Graywolf: if the private key is lost, a new public key
+must be installed locally on every station.
 
 ### Radio profiles
 

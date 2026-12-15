@@ -4,6 +4,12 @@
 
 [English](LORA_OTA_GUIDE.md)
 
+> **Graywolf est désormais l’outil de référence** pour les mises à jour par
+> radio : images signées, mise à jour servie, dépôt d’images et rapports de
+> progression. Voir son [guide OTA radio](https://github.com/moricef/graywolf/blob/7cac73b8/docs/handbook/Graywolf_radio_OTA_fr.pdf). Le client
+> `send_integrated.py` décrit ici n’envoie pas de manifeste signé : une
+> station qui exige des images signées le refuse.
+
 Guide de la branche expérimentale `experiment/lora-ota`, vérifié contre
 `tools/lora_ota/send_integrated.py`. Les exemples concernent les TTGO
 LoRa32 V2.1 / SX1278 du banc. Ils ne constituent pas une procédure validée
@@ -106,6 +112,28 @@ for name in ('OTA_KEY', 'OTA_ROUTE_KEY'):
         out.write(key)
 PY
 ```
+
+### Clés de signature de l’opérateur sur la station
+
+Le firmware de la pré-version `fw-ota2.3-20261215` ou plus récent vérifie les
+images signées avec la clé Ed25519 de l’opérateur. Les clés s’installent
+uniquement en local, jamais par radio :
+
+- **WebUI**, *Radio update signing keys* : saisir l’identifiant de clé et la
+  clé publique de 43 caractères copiée avec **Copy public key** dans
+  Graywolf, puis **Save key**. Vérifier que l’empreinte affichée est celle
+  qu’affiche Graywolf. Deux emplacements permettent un changement de clé.
+- **Console USB** : `OTASIGNKEY <1|2> <id> <clé publique>`,
+  `OTASIGNKEY <1|2> CLEAR`, et `OTASIGN?` pour la politique, les identifiants
+  et les empreintes.
+
+*Require an operator-signed image for every radio update* (console :
+`OTASIGNREQUIRE ON|OFF`) fait refuser les transferts non signés ; sans cette
+option, les images non signées restent acceptées. Des réglages de signature
+signalés illisibles bloquent toute mise à jour par radio jusqu’à ce qu’ils
+soient enregistrés de nouveau. Conserver la sauvegarde exportée depuis
+Graywolf : si la clé privée est perdue, il faut installer une nouvelle clé
+publique en local sur chaque station.
 
 ### Profils radio
 
