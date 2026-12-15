@@ -39,6 +39,22 @@ bool readRecord(nvs_handle_t h,unsigned slot,uint8_t record[kRecord],bool& prese
 }
 }
 
+Slot readSlot(unsigned slot,labota::SigningKey& key) {
+    key=labota::SigningKey();
+    if(slot>=labota::SIGNING_KEY_SLOTS)return Slot::Unreadable;
+    nvs_handle_t h;
+    esp_err_t e=nvs_open(kNamespace,NVS_READONLY,&h);
+    if(e==ESP_ERR_NVS_NOT_FOUND)return Slot::Empty;
+    if(e!=ESP_OK)return Slot::Unreadable;
+    uint8_t record[kRecord];bool present=false;
+    const bool ok=readRecord(h,slot,record,present);
+    nvs_close(h);
+    if(!ok)return Slot::Unreadable;
+    if(!present)return Slot::Empty;
+    key.present=true;key.id=record[0];memcpy(key.publicKey,record+1,32);
+    return Slot::Installed;
+}
+
 Policy policy() {
     nvs_handle_t h;
     esp_err_t e=nvs_open(kNamespace,NVS_READONLY,&h);
@@ -85,10 +101,14 @@ const char* setKey(unsigned slot,uint8_t id,const String& publicKey) {
     if(id==0)return "Key id must be 1-255";
     uint8_t record[kRecord];record[0]=id;
     if(!decodeKey(publicKey,record+1))return "Public key must be 32 bytes encoded as 43 Base64URL characters without padding";
-    labota::Keyring keys;
-    if(!loadKeyring(keys))return "Could not read the installed keys";
-    for(unsigned other=0;other<labota::SIGNING_KEY_SLOTS;++other)
-        if(other!=slot && keys.slots[other].present && keys.slots[other].id==id)return "Key id already used by the other slot";
+    // Only the other slot matters: this one is replaced, even if unreadable.
+    for(unsigned other=0;other<labota::SIGNING_KEY_SLOTS;++other) {
+        if(other==slot)continue;
+        labota::SigningKey key;
+        const Slot state=readSlot(other,key);
+        if(state==Slot::Unreadable)return other==0?"Key slot 1 cannot be read: remove it first":"Key slot 2 cannot be read: remove it first";
+        if(state==Slot::Installed && key.id==id)return "Key id already used by the other slot";
+    }
     nvs_handle_t h;
     if(nvs_open(kNamespace,NVS_READWRITE,&h)!=ESP_OK)return "Could not open key storage";
     bool ok=nvs_set_blob(h,kSlotKeys[slot],record,kRecord)==ESP_OK && nvs_commit(h)==ESP_OK;
@@ -107,16 +127,32 @@ bool clearKey(unsigned slot) {
     return ok;
 }
 
+#ifdef RFOTA_DIAGNOSTICS
+bool corruptForTest(bool policy) {
+    nvs_handle_t h;
+    if(nvs_open(kNamespace,NVS_READWRITE,&h)!=ESP_OK)return false;
+    static const uint8_t shortRecord[5]={1,2,3,4,5};
+    bool ok=(policy?nvs_set_u8(h,kRequired,2):nvs_set_blob(h,kSlotKeys[0],shortRecord,sizeof shortRecord))==ESP_OK &&
+            nvs_commit(h)==ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+#endif
+
+Slot slotState(unsigned slot) {
+    labota::SigningKey key;
+    return readSlot(slot,key);
+}
+
 String fingerprint(unsigned slot) {
-    labota::Keyring keys;
-    if(slot>=labota::SIGNING_KEY_SLOTS || !loadKeyring(keys) || !keys.slots[slot].present)return "";
-    return REMOTE_AUTH::keyFingerprint(keys.slots[slot].publicKey);
+    labota::SigningKey key;
+    if(readSlot(slot,key)!=Slot::Installed)return "";
+    return REMOTE_AUTH::keyFingerprint(key.publicKey);
 }
 
 uint8_t keyId(unsigned slot) {
-    labota::Keyring keys;
-    if(slot>=labota::SIGNING_KEY_SLOTS || !loadKeyring(keys) || !keys.slots[slot].present)return 0;
-    return keys.slots[slot].id;
+    labota::SigningKey key;
+    return readSlot(slot,key)==Slot::Installed?key.id:0;
 }
 }
 #endif

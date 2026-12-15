@@ -364,6 +364,7 @@ function saveRemoteKey(kind) {
 
 // Operator keys that sign radio update images. Saved at once, like the keys above.
 function signingKeyText(key) {
+    if (key && key.unreadable) return "This key slot cannot be read: radio updates are refused. Install the key again.";
     return key && key.id ? "Key id " + key.id + " installed" + fingerprintText(key.fingerprint) : "No key installed";
 }
 function signingPolicyText(signing) {
@@ -380,7 +381,10 @@ function showSigningSettings(signing) {
     [1, 2].forEach((slot) => {
         document.getElementById("otaSigning.id" + slot).value = "";
         document.getElementById("otaSigning.key" + slot).value = "";
-        document.getElementById("otaSigning.status" + slot).textContent = signingKeyText(signing.keys && signing.keys[slot - 1]);
+        const key = signing.keys && signing.keys[slot - 1];
+        const status = document.getElementById("otaSigning.status" + slot);
+        status.textContent = signingKeyText(key);
+        status.classList.toggle("text-danger", !!(key && key.unreadable));
     });
     document.getElementById("otaSigning.required").checked = !!signing.required;
     const status = document.getElementById("otaSigning.policyStatus");
@@ -412,6 +416,7 @@ function saveSigningKey(slot) {
         .then((fingerprint) => {
             const text = signingKeyText({ id: Number(id), fingerprint });
             document.getElementById("otaSigning.status" + slot).textContent = text;
+            document.getElementById("otaSigning.status" + slot).classList.remove("text-danger");
             document.getElementById("otaSigning.id" + slot).value = "";
             document.getElementById("otaSigning.key" + slot).value = "";
             showToast("Signing key " + slot + ": " + text);
@@ -423,6 +428,7 @@ function clearSigningKey(slot) {
     postSigning("sign" + slot, "clear")
         .then(() => {
             document.getElementById("otaSigning.status" + slot).textContent = "No key installed";
+            document.getElementById("otaSigning.status" + slot).classList.remove("text-danger");
             showToast("Signing key " + slot + " removed");
         })
         .catch((e) => alert("Key not removed: " + (e.message || "the station did not answer.")));

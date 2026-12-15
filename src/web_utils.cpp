@@ -197,6 +197,7 @@ namespace WEB_Utils {
             JsonObject key = data["otaSigning"]["keys"].add<JsonObject>();
             key["id"] = OTA_SIGNING::keyId(slot);
             key["fingerprint"] = OTA_SIGNING::fingerprint(slot);
+            key["unreadable"] = OTA_SIGNING::slotState(slot) == OTA_SIGNING::Slot::Unreadable;
         }
 #else
         data["otaSigning"]["supported"] = false;

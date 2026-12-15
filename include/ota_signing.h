@@ -18,8 +18,18 @@ bool loadKeyring(labota::Keyring& keys);
 // Base64URL characters without padding. Returns nullptr or an error text.
 const char* setKey(unsigned slot, uint8_t id, const String& publicKey);
 bool clearKey(unsigned slot);
-// For display: "" when the slot is empty.
+// One slot read on its own, for display and repair. An unreadable slot
+// still blocks radio installation (loadKeyring fails); writing a key over
+// it repairs it.
+enum class Slot { Empty, Installed, Unreadable };
+Slot slotState(unsigned slot);
+// For display: "" when the slot is empty or unreadable.
 String fingerprint(unsigned slot);
 uint8_t keyId(unsigned slot);
+#ifdef RFOTA_DIAGNOSTICS
+// Bench only: make the policy (required=2) or key slot 1 (a 5-byte record)
+// unreadable, to check that radio installation is then blocked.
+bool corruptForTest(bool policy);
+#endif
 }
 #endif

@@ -68,6 +68,28 @@ Graywolf affiche la cause de ces refus dans la fenêtre OTA.
    rollback observé, réactivation signée, confirmation radio. Relecture
    finale : `0x1f0000`, `pending=false`, SHA-256 `4e64f447…`.
 
+## Paramètres de signature illisibles — 15 décembre 2026
+
+BALEST porte le build de banc `ttgo-lora32-v21-ota-a` (`RFOTA_DIAGNOSTICS`),
+dont la commande série `OTASIGNCORRUPT` rend illisible la politique
+(`required` écrit à 2) ou l’emplacement de clé 1 (enregistrement de 5 octets).
+Mises à jour lancées depuis la fenêtre OTA de Graywolf, sans relais.
+
+| Essai | Réponse de la station | Graywolf |
+|---|---|---|
+| Politique illisible, image signée | `MANIFEST` refusé, `STORAGE` (3) | « cannot read its signing settings » |
+| Politique illisible, envoi non signé | aucun manifeste ; `WINDOW_START` refusé, `STORAGE` (3) | message générique |
+| Politique rétablie, clé 1 illisible, image signée | `MANIFEST` refusé, `STORAGE` (3) | « cannot read its signing settings » |
+
+Pendant ces essais, la console répondait `OTASIGN policy=unreadable` et la
+WebUI signalait la politique illisible. L’essai a montré qu’un emplacement de
+clé illisible apparaissait vide et ne pouvait être réécrit qu’après effacement.
+Après correction, la console affiche `key1=unreadable`, la WebUI marque
+l’emplacement illisible, une écriture le répare directement et l’écriture
+dans l’autre emplacement est refusée tant que l’unicité de l’identifiant ne
+peut être vérifiée. BALEST porte ensuite le build normal corrigé
+(SHA-256 `8c1cc05f…`), clé 1 réinstallée, politique `required`.
+
 ## Coût en flash
 
 Le module ajoute environ 20 Ko par carte : TTGO 1 808 976 → 1 829 312
@@ -77,9 +99,10 @@ complète laisse 133 824 octets libres dans un emplacement de 1 966 080.
 
 ## Limites
 
-- Le blocage sur politique illisible en NVS n’a pas été provoqué sur une
-  carte ; il repose sur la lecture du code et sur la conduite à l’erreur
-  des fonctions NVS.
+- Les paramètres illisibles ont été provoqués par des valeurs invalides
+  écrites dans NVS, non par une corruption physique de la flash.
+- GENATX et F4MLV-2 gardent le build du 14 décembre, sans l’affichage
+  corrigé d’un emplacement de clé illisible.
 - La carte QRP Labs a été compilée, non flashée. Les routes relayées ont
   été couvertes par les tests sur ordinateur du moteur, pas sur l’air.
 - Pendant une session OTA, la WebUI de la station refuse toute modification,

@@ -502,9 +502,10 @@ void printSigningState() {
     Serial.printf("OTASIGN policy=%s",policy==OTA_SIGNING::Policy::Required?"required":
         policy==OTA_SIGNING::Policy::Optional?"optional":"unreadable");
     for(unsigned slot=0;slot<SIGNING_KEY_SLOTS;++slot) {
-        const uint8_t id=OTA_SIGNING::keyId(slot);
-        if(id)Serial.printf(" key%u=%u:%s",slot+1,unsigned(id),OTA_SIGNING::fingerprint(slot).c_str());
-        else Serial.printf(" key%u=none",slot+1);
+        const auto state=OTA_SIGNING::slotState(slot);
+        if(state==OTA_SIGNING::Slot::Installed)
+            Serial.printf(" key%u=%u:%s",slot+1,unsigned(OTA_SIGNING::keyId(slot)),OTA_SIGNING::fingerprint(slot).c_str());
+        else Serial.printf(" key%u=%s",slot+1,state==OTA_SIGNING::Slot::Unreadable?"unreadable":"none");
     }
     Serial.println();
 }
@@ -551,6 +552,8 @@ void serialCommands() {
                 if(encoded) {*encoded++=0;Serial.println(RF_ROUTE::configureTarget(Config.remoteManagement.authController.c_str(),serialInput+9,encoded)?"OTAROUTE_SAVED":"OTAROUTE_ERROR");}
             } else if(!strcmp(serialInput,"OTARESET")) {
                 Serial.flush();ESP.restart();
+            } else if(!strcmp(serialInput,"OTASIGNCORRUPT POLICY") || !strcmp(serialInput,"OTASIGNCORRUPT KEY")) {
+                Serial.println(OTA_SIGNING::corruptForTest(serialInput[15]=='P')?"OTASIGNCORRUPT_DONE":"OTASIGNCORRUPT_ERROR");
             }
 #endif
             // Operator signing keys and policy: local console only.
