@@ -1,5 +1,7 @@
 # LACF 3.0.0-dev.2 — Essai radio du 15 décembre 2026
 
+[English](LACF_3_RF.md)
+
 **26 cas vérifiés sur trois cartes.** BALEST a reçu les 26 trames émises
 par F4MLV-2 et les 16 copies émises par GENATX. Dans les dix autres cas,
 GENATX n’a émis aucune copie pendant la fenêtre d’observation.
