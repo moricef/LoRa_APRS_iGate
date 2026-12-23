@@ -52,7 +52,7 @@ namespace REMOTE_CONFIG {
                 { "beacon.path",                    Kind::Text,   &Config.beacon.path, 0, 40, kUpper },
                 { "beacon.sendViaAPRSIS",           Kind::Bool,   &Config.beacon.sendViaAPRSIS, 0, 1, 0 },
                 { "beacon.sendViaRF",               Kind::Bool,   &Config.beacon.sendViaRF, 0, 1, 0 },
-                { "beacon.beaconFreq",              Kind::Int,    &Config.beacon.beaconFreq, 1, 100, 0 },
+                { "beacon.beaconFreq",              Kind::Int,    &Config.beacon.beaconFreq, 0, 1, 0 },
                 { "beacon.statusActive",            Kind::Bool,   &Config.beacon.statusActive, 0, 1, 0 },
                 { "beacon.statusPacket",            Kind::Text,   &Config.beacon.statusPacket, 0, 62, 0 },
                 { "beacon.gpsActive",               Kind::Bool,   &Config.beacon.gpsActive, 0, 1, 0 },
