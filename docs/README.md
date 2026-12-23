@@ -89,6 +89,7 @@ spécification actuelle.
 | 14 novembre 2026 | [Cycle OTA complet par un relais](tests/2026-11-14/VALIDATION_CYCLE_OTA_COMPLET_20261114_fr.md) · [English](tests/2026-11-14/FULL_RELAYED_OTA_CYCLE_VALIDATION_20261114_en.md) : montage, préparation, commande du client Python, résultats et preuves horodatées ; image complète vérifiée et activée, rollback automatique, seconde activation et confirmation finale |
 | 14 décembre 2026 | [Rapports OTA sur le profil normal](tests/2026-12-14/RAPPORTS_OTA_fr.md) · Transfert depuis un dépôt, reprise du suivi, réception APRS et contrôle final |
 | 14 décembre 2026 | [Manifeste signé par l’opérateur](tests/2026-12-14/MANIFESTE_SIGNE_fr.md) · Refus vérifiés par la station, révocation de clé, mise à jour signée servie depuis un dépôt |
+| 23 décembre 2026 | [Configuration signée par LoRa](tests/2026-12-23/CONFIGURATION_LORA_fr.md) · Texte en quatre messages, clé opérateur, confirmation et retour automatique après dix minutes |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans

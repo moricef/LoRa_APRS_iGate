@@ -70,6 +70,7 @@ ___________________________________________________________________*/
 #include "utils.h"
 #include "rf_ota.h"
 #include "rf_route.h"
+#include "remote_config.h"
 #ifdef HAS_A7670
     #include "A7670_utils.h"
 #endif
@@ -121,6 +122,7 @@ void setup() {
     RF_OTA::earlyBoot();
     RF_ROUTE::recoverConfiguration();
     Config.setup();
+    REMOTE_CONFIG::setupRollback();
     APRS_Telemetry_Persistence::load(aprsTelemetryStore);
     networkManager = new NetworkManager();
     networkManager->setup();
@@ -157,6 +159,7 @@ void setup() {
 
 void loop() {
     RF_OTA::tick();RF_ROUTE::tick();
+    REMOTE_CONFIG::loopRollback();
     if (Config.digi.ecoMode == 1) {
         SLEEP_Utils::checkWakeUpFlag();
         if (!RF_OTA::busy()) Utils::checkBeaconInterval();

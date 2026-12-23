@@ -136,6 +136,8 @@ bool parseBase36(const String& text, uint64_t& value) {
 
 bool allowedCommand(const String& command) {
     if (command == "RXT=ON" || command == "RXT=OFF" || command == "RXT=?") return true;
+    if (command.startsWith("CFG=")) return true;     // checked in detail by REMOTE_CONFIG
+    if (command.startsWith("KEY=")) return true;     // checked in detail by REMOTE_SIGNING_KEY
 #ifdef ENABLE_RF_OTA
     // Authenticate the same OTA syntax that the RF command handler accepts.
     labota::AprsOtaCommand ota;

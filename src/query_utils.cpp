@@ -22,6 +22,10 @@
 #include "query_utils.h"
 #include "lora_utils.h"
 #include "remote_auth.h"
+#include "remote_config.h"
+#ifdef ENABLE_RF_OTA
+#include "remote_signing_key.h"
+#endif
 #include "firmware_build.h"
 
 
@@ -98,6 +102,28 @@ namespace QUERY_Utils {
                 if (queryQuestion == "?RXT=ON") Config.rxtEnabled = true;
                 else if (queryQuestion == "?RXT=OFF") Config.rxtEnabled = false;
                 answer = Config.rxtEnabled ? "RXT=ON" : "RXT=OFF";
+            }
+        } else if (queryQuestion.startsWith("?KEY=")) {
+            // Operator signing key: signed, over LoRa only, empty slot only.
+            if (!authenticatedCommand || queryFromAPRSIS) {
+                if (station == Config.remoteManagement.authController || STATION_Utils::isManager(station))
+                    answer = "AUTH REQUIRED";
+            } else {
+#ifdef ENABLE_RF_OTA
+                answer = REMOTE_SIGNING_KEY::process(effectiveQuery.substring(5));
+#else
+                answer = "KEY UNSUPPORTED";
+#endif
+            }
+        } else if (queryQuestion.startsWith("?CFG=")) {
+            // Configuration changes are signed and travel over LoRa only.
+            if (!authenticatedCommand || queryFromAPRSIS) {
+                if (station == Config.remoteManagement.authController || STATION_Utils::isManager(station))
+                    answer = "AUTH REQUIRED";
+            } else {
+                // The value keeps its case: read it from the query as received.
+                if (queryQuestion == "?CFG=CONFIRM") answer = REMOTE_CONFIG::confirm().c_str();
+                else answer = REMOTE_CONFIG::process(effectiveQuery.substring(5).c_str()).c_str();
             }
         } else if (queryQuestion.startsWith("?RCC ")) {
             // Only the authorised controller can use the answer.
@@ -204,10 +230,17 @@ namespace QUERY_Utils {
                 pendingRestart = true;
                 answer = "Restarting";
             } else if (queryQuestion == "?COMMIT") {     // saving for next reboot
-                answer = "New Config Saved";
-                if (pendingTxOff) Config.loramodule.txActive = false;   // save TX as it will be once the answer is sent
-                Config.writeFile();
-                if (pendingTxOff) Config.loramodule.txActive = true;
+                if (!REMOTE_CONFIG::beforeCommit()) {
+                    answer = "CFG BACKUP FAILED, NOT SAVED";
+                } else {
+                    answer = REMOTE_CONFIG::linkStaged() ? "New Config Saved, radio link after RESTART" : "New Config Saved";
+                    LoraModule running;
+                    REMOTE_CONFIG::applyStagedLink(running);        // the file gets the staged link
+                    if (pendingTxOff) Config.loramodule.txActive = false;   // save TX as it will be once the answer is sent
+                    Config.writeFile();
+                    if (pendingTxOff) Config.loramodule.txActive = true;
+                    REMOTE_CONFIG::restoreRunningLink(running);     // keep the boot link until the restart
+                }
             }
         }
 

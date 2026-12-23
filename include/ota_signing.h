@@ -1,7 +1,7 @@
 #pragma once
 // Operator signing keys for LoRa OTA manifests, and the station's policy.
-// Both live in their own NVS namespace and are changed only locally (USB
-// console or WebUI), never by an APRS or OTA radio command.
+// Both live in their own NVS namespace and are changed locally (USB console
+// or WebUI), or over LoRa by a signed KEY= command (remote_signing_key.cpp).
 #ifdef ENABLE_RF_OTA
 #include <Arduino.h>
 #include "signed_manifest.h"
