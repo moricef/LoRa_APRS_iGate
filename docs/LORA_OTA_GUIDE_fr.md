@@ -48,6 +48,61 @@ pour l’authentification de bout en bout, et une clé de transport commune au
 contrôleur, au relais et à la cible. Toutes deux sont des clés de 32 octets
 représentées en base64url, soit 43 caractères sans remplissage.
 
+### Table P2 en essai sur le banc
+
+Les environnements `-ota` gardent la table historique. Pour produire la
+table P2 et son application, compiler `ttgo-lora32-v21-ota-p2`,
+`heltec_wifi_lora_32_V3_2-ota-p2` ou `QRPLabs_LightGateway_Plus_1_0-ota-p2`.
+Les deux [tables CSV](../tools/lora_ota/partitions/) conservent la NVS et
+`otadata`. Les plafonds concernent le fichier `firmware.bin` complet.
+
+| Carte | Début app0 / app1 | Maximum par application | Réserve pour correctif | Dépôt interne |
+|---|---|---:|---|---|
+| TTGO 4 Mio | `0x10000` / `0x1e0000` | 1 900 544 octets | 224 Kio | Aucun |
+| Heltec et QRP Labs 8 Mio | `0x10000` / `0x1f0000` | 1 966 080 octets | 2 × 128 Kio | 2 × 1 920 Kio |
+
+Sur 8 Mio, chaque emplacement du dépôt commence à son ancienne adresse
+(`0x400000` et `0x600000`). Les zones `delta0` et `delta1` occupent les
+128 derniers Kio de chacun. Elles sont disjointes. Avant migration, vérifier
+que chaque image et chaque reprise dans le dépôt tient dans 1 920 Kio.
+La réserve ne permet pas encore d’appliquer un correctif. Un troisième
+firmware complet ne tient pas en flash avec les deux applications.
+
+Sur TTGO, SPIFFS passe de 128 à 64 Kio et le coredump de 64 à 32 Kio.
+Le nouveau plafond peut empêcher l’enregistrement d’un diagnostic de panne
+volumineux. Pour agrandir le dépôt, le lecteur microSD utilise déjà un bus
+SPI distinct et le verrou de `sd_utils.cpp`. Un futur dépôt devra partager
+ce verrou avec le journal APRS, réserver la place du journal, vérifier
+l’image après réouverture et retirer l’entrée en cas de carte absente
+ou remplacée. La microSD ne sert actuellement qu’au journal.
+
+#### Migration locale unique à préparer
+
+1. Sur le banc, relever le modèle, la capacité physique, la table et
+   l’application active. Terminer toute mise à jour ou configuration en
+   attente. Sauvegarder la flash entière et vérifier la sauvegarde. Garder
+   cette copie privée avec le moyen de restauration USB.
+2. Sur TTGO avec table `min_spiffs`, préparer le nouveau SPIFFS hors ligne
+   avec `python3 tools/lora_ota/repack_ttgo_spiffs.py sauvegarde.bin spiffs-p2.bin`.
+   L’outil compare les fichiers après réextraction et s’arrête en présence
+   de fichiers inattendus. Vérifier la marge pour une deuxième copie de
+   la configuration lors du retour automatique. Sur 8 Mio, SPIFFS ne bouge pas.
+3. En une intervention USB, charger la table du bon modèle à `0x8000`,
+   l’application à l’adresse **P2** sélectionnée par `otadata` et, sur TTGO,
+   le SPIFFS reconstruit à `0x3e8000`. Préserver le bootloader compatible,
+   la NVS et la sélection de démarrage. Sur TTGO, l’ancienne app1 a changé
+   d’adresse. Avant de compter sur le retour arrière, installer et tester
+   une application valide dans chacun des deux emplacements.
+4. Vérifier au redémarrage `[RFOTA] Layout=P2`, les capacités, l’identité,
+   les clés et le profil. Vérifier via HELLO l’adresse active, celle du
+   prochain démarrage et le SHA-256. Une application seule envoyée par
+   LoRa ne migre pas la table. Le plafond générique de Graywolf ne suffit
+   pas pour un TTGO P2. Vérifier la longueur du binaire avant signature.
+
+Les [essais du banc](tests/2026-12-24/PARTITIONS_P2_fr.md) délimitent
+la validation. Réserver la suite aux sites accessibles après validation
+du modèle concerné sur le banc.
+
 ## 2. Préparer le poste et les fichiers
 
 Le [Web Flasher](index.html) publie les trois variants OTA unifiés et le

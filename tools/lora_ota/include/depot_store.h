@@ -6,7 +6,8 @@
 
 // Image depot: images kept for neighbours, never installed here. It lives in
 // the upper 4 MB of 8 MB boards (Heltec V3.2, QRP Labs), outside the
-// partition table, as two 2 MB slots. A slot is written page by page like the
+// application slots. The actual table limits each write, including resumes.
+// A slot is written page by page like the
 // inactive application slot, checked by SHA-256 at WINDOW_FINISH, then listed
 // in the depot index, from which the station can serve it.
 namespace labota {
@@ -47,6 +48,7 @@ struct DepotIndex {
 // board, memory in host tests). Offsets are relative to the slot.
 struct DepotIo {
     virtual ~DepotIo()=default;
+    virtual uint32_t slotBytes() const=0;
     virtual bool erase(unsigned slot,uint32_t offset,size_t n)=0;
     virtual bool write(unsigned slot,uint32_t offset,const uint8_t* data,size_t n)=0;
     virtual bool read(unsigned slot,uint32_t offset,uint8_t* out,size_t n)=0;
@@ -74,16 +76,16 @@ public:
     explicit WindowDepotStore(DepotIo& depotIo):io(depotIo) {}
     bool select(unsigned which) {if(which>=DEPOT_SLOTS)return false;slot=which;return true;}
     unsigned selected() const {return slot;}
-    uint32_t capacity() const override {return DEPOT_SLOT_BYTES;}
+    uint32_t capacity() const override {return io.slotBytes();}
     bool load(WindowManifest& manifest,uint32_t& committed) override {
         uint8_t r[CHECKPOINT];
         if(!io.loadCheckpoint(slot,r,sizeof r) || get32(r)!=MAGIC)return false;
         WindowManifest saved;saved.size=get32(r+4);committed=get32(r+8);saved.board=get32(r+12);memcpy(saved.sha,r+16,32);
-        if(!saved.size || saved.size>DEPOT_SLOT_BYTES || committed>saved.size || !knownBoard(saved.board))return false;
+        if(!saved.size || saved.size>capacity() || committed>saved.size || !knownBoard(saved.board))return false;
         manifest=saved;return true;
     }
     bool checkpoint(const WindowManifest& manifest,uint32_t committed) override {
-        if(manifest.coding!=WindowManifest::PLAIN || !manifest.size || manifest.size>DEPOT_SLOT_BYTES)return false;
+        if(manifest.coding!=WindowManifest::PLAIN || !manifest.size || manifest.size>capacity())return false;
         // A slot being rewritten is no longer servable.
         if(committed==0 && !markSlot(false,manifest))return false;
         uint8_t r[CHECKPOINT]{};put32(r,MAGIC);put32(r+4,manifest.size);put32(r+8,committed);
@@ -91,7 +93,7 @@ public:
         return io.saveCheckpoint(slot,r,sizeof r);
     }
     bool page(uint32_t offset,const uint8_t* data,size_t n) override {
-        return offset%PAGE_BYTES==0 && n && n<=PAGE_BYTES && offset<=DEPOT_SLOT_BYTES-PAGE_BYTES &&
+        return offset%PAGE_BYTES==0 && n && n<=PAGE_BYTES && capacity()>=PAGE_BYTES && offset<=capacity()-PAGE_BYTES &&
             io.erase(slot,offset,PAGE_BYTES) && io.write(slot,offset,data,n);
     }
     bool same(uint32_t offset,const uint8_t* data,size_t n) override {

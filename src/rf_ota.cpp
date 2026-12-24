@@ -625,7 +625,7 @@ void earlyBoot() {
 }
 void begin() {
     radioReady=true;statsBootId=esp_random();
-    if(depotIo.begin())Serial.println("[RFOTA] Image depot: 2 slots of 2 MB above 4 MB");
+    if(!depotIo.begin())Serial.println("[RFOTA] Unknown flash layout, depot disabled");
     Serial.printf("[RFOTA] Ready version=%s running=%s pending=%u board=%.4s\n",versionNumber.c_str(),esp_ota_get_running_partition()->label,unsigned(pending.load()),boardMarker+20);
 }
 bool busy() {return armed||pending||profile.mode!=ProfileLease::NORMAL||bridgeOn||rendezvous.phase!=Rendezvous::SERVICE;}

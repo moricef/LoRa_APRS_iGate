@@ -12,6 +12,8 @@ static void digest(const uint8_t* p,uint32_t n,uint8_t out[32]) {
     for(int i=0;i<32;i++) {h=h*1103515245u+12345u;out[i]=uint8_t(h>>24);}
 }
 struct MemoryDepot : DepotIo {
+    uint32_t limit=DEPOT_SLOT_BYTES;
+    uint32_t slotBytes() const override {return limit;}
     std::vector<uint8_t> flash[DEPOT_SLOTS];
     std::vector<uint8_t> checkpoints[DEPOT_SLOTS];
     std::vector<uint8_t> index;
@@ -96,6 +98,23 @@ int main() {
     uint8_t coded[47]{};memcpy(coded,m,40);coded[40]=0;coded[41]=128;coded[42]=1;put32(coded+43,1000);
     WindowSession c(badStore,true);assert(c.start(coded,47)==FORMAT);
     uint8_t big[40];memcpy(big,m,40);put32(big,DEPOT_SLOT_BYTES+1);assert(c.start(big,40)==FORMAT);
+    // A P2 depot ends before the two reserved patch areas.
+    MemoryDepot smaller;WindowDepotStore p2(smaller);
+    WindowManifest saved{};saved.board=QRP;saved.size=0x1e0001;
+    assert(p2.checkpoint(saved,0)); // valid under the old layout
+    smaller.limit=0x1e0000;
+    uint32_t done=0;
+    assert(!p2.load(saved,done) && !p2.checkpoint(saved,0));
+    WindowSession limited(p2,true);put32(big,smaller.limit+1);
+    assert(limited.start(big,40)==FORMAT);
+    put32(big,smaller.limit);
+    assert(limited.start(big,40)==OK);
+    const uint8_t byte=0xa5;
+    assert(p2.page(smaller.limit-PAGE_BYTES,&byte,1));
+    assert(!p2.page(smaller.limit,&byte,1) && smaller.flash[0][smaller.limit]==0xff);
+    smaller.limit=0;
+    assert(!p2.page(0,&byte,1));
+
     puts("depot: board acceptance, store, index, resume, rewrite, SHA refusal and limits passed");
     return 0;
 }

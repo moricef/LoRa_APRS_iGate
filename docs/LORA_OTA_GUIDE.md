@@ -45,6 +45,54 @@ Relaying requires two separate keys: the target key for end-to-end
 authentication, and a transport key shared by controller, relay and target.
 Each is 32 bytes, represented as 43 unpadded base64url characters.
 
+### P2 partition tables under bench test
+
+The standard `-ota` builds keep the legacy table. Build
+`ttgo-lora32-v21-ota-p2`, `heltec_wifi_lora_32_V3_2-ota-p2` or
+`QRPLabs_LightGateway_Plus_1_0-ota-p2` for P2. Both [CSV tables](../tools/lora_ota/partitions/)
+keep NVS and `otadata` in place. Limits apply to the entire `firmware.bin`.
+
+| Board | app0 / app1 start | Application limit | Patch reserve | Internal depot |
+|---|---|---:|---|---|
+| TTGO 4 MiB | `0x10000` / `0x1e0000` | 1,900,544 bytes | 224 KiB | None |
+| Heltec and QRP Labs 8 MiB | `0x10000` / `0x1f0000` | 1,966,080 bytes | 2 × 128 KiB | 2 × 1,920 KiB |
+
+On 8 MiB boards both depot starts stay at `0x400000` and `0x600000`.
+The last 128 KiB of each former slot become two separate regions,
+`delta0` and `delta1`. Check that every stored image and checkpoint
+fits in 1,920 KiB before migrating. Patch application is still pending.
+There is no space for a third full-size depot image alongside both apps.
+
+On TTGO, SPIFFS shrinks from 128 to 64 KiB and the core dump area from
+64 to 32 KiB. Large crash dumps may no longer fit. The microSD slot uses
+a separate SPI bus. A future depot would need to share the lock in
+`sd_utils.cpp` with APRS logging, reserve log space, verify images after
+reopening and invalidate entries on card removal or replacement. The
+current firmware uses the card for logging only.
+
+#### Planning a one-time local migration
+
+1. On the bench, identify the board, physical flash size, partition table
+   and running app. Finish any pending updates or configuration changes.
+   Make and verify a full private flash backup. Keep USB recovery available.
+2. On TTGO with `min_spiffs`, run
+   `python3 tools/lora_ota/repack_ttgo_spiffs.py backup.bin spiffs-p2.bin`
+   offline. It compares all files after extraction and refuses unexpected
+   files. Allow space for a second configuration copy during radio rollback.
+   SPIFFS stays in place on 8 MiB boards.
+3. During one USB visit, install the matching table at `0x8000`, the app
+   at the **P2** address selected by `otadata` and, on TTGO, the rebuilt
+   SPIFFS at `0x3e8000`. Keep the compatible bootloader, NVS and boot
+   selection. TTGO app1 moves. Install and test a valid application in
+   each slot before relying on rollback.
+4. Verify `[RFOTA] Layout=P2`, capacities, identity, keys and radio profile.
+   Check the running and boot addresses and SHA-256 via HELLO. Sending
+   an app over LoRa cannot migrate a table. Check the actual image size
+   before signing because Graywolf's generic limit exceeds the TTGO P2 limit.
+
+See the [bench results and limits](tests/2026-12-24/PARTITIONS_P2_fr.md).
+Only consider accessible sites after bench validation of the relevant board.
+
 ## 2. Prepare the workstation and files
 
 The [Web Flasher](index.html) publishes the three unified OTA variants and a
