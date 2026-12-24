@@ -111,8 +111,9 @@ PY
 ### Operator signing keys on the station
 
 Firmware from pre-release `fw-ota2.3-20261215` or later checks images signed
-with the operator's Ed25519 key. Keys are installed only locally, never by
-radio:
+with the operator's Ed25519 key. Keys are installed locally, or over LoRa
+with firmware from the `experiment/lora-ota` branch from commit `c1e340c` on
+(see section 10, *Settings and keys over LoRa*):
 
 - **WebUI**, *Radio update signing keys*: enter the key id and the
   43-character public key copied with **Copy public key** in Graywolf, then
@@ -127,7 +128,7 @@ radio:
 without it, unsigned images are still accepted. Signing settings reported as
 unreadable block every radio update until they are saved again. Keep the
 backup exported from Graywolf: if the private key is lost, a new public key
-must be installed locally on every station.
+must be installed on every station, locally or over LoRa.
 
 ### Radio profiles
 
@@ -396,6 +397,53 @@ reach the station. Graywolf does not configure it automatically. These
 commands neither carry firmware nor coordinate multiple relays: the binary
 client handles the transfer cycle. Do not manually switch FAST before
 launching it.
+
+### Settings and keys over LoRa
+
+From commit `c1e340c` of `experiment/lora-ota`, the station accepts two more
+families of commands. They must be signed and received over LoRa: an
+unsigned command, or one received from APRS-IS, gets `AUTH REQUIRED`. In
+Graywolf, the **Remote settings** part of the conversation's ⚡ drawer sends
+them without typing them.
+
+| Command to sign | Effect |
+|---|---|
+| `CFG=<setting>,?` | Reads a setting; answer `<setting>=<value>` |
+| `CFG=<setting>,<value>` | Changes a setting in memory |
+| `CFG=<setting>+,<more>` | Appends to a text too long for one message |
+| `CFG=<setting>,?<position>` | Reads a long text from this position |
+| `CFG=CONFIRM` | Confirms a radio link change after the restart |
+| `COMMIT` | Saves the settings |
+| `KEY=<slot>,<id>,A,<22 characters>` then `KEY=<slot>,<id>,B,<21 characters>` | Installs a signing public key in two messages; a key already in the slot is replaced |
+| `KEY=<slot>,CLEAR` | Removes a key, except the last one while signatures are required |
+| `KEY=REQUIRED,1` or `KEY=REQUIRED,0` | Makes signed images mandatory or optional; `1` is refused without a key |
+| `KEY=?` | Installed keys, fingerprints and signature policy |
+
+`<slot>` is 1 or 2. `<setting>` is the WebUI field name, for example `lora.txFormat` or
+`beacon.comment`, case ignored. The part after the last dot is enough when
+only one setting has it (`TXFORMAT`). The station accepts 80 settings, each
+with its type and range; it answers `CFG UNKNOWN`, `CFG RANGE`, `CFG VALUE`,
+`CFG LENGTH` or `CFG SYNTAX` on an error. Text keeps its case and spaces.
+For a long text, the answer gives its length and FNV-1a fingerprint instead
+of the value.
+
+Not reachable over LoRa: passwords and credentials (APRS-IS passcode, MQTT,
+WebUI, OTA, Wi-Fi), Wi-Fi networks, the callsign, the remote management
+settings, `lora.txActive` (use `TX=`) and `lora.rxActive`, whose switch-off
+would stop every LoRa command.
+
+**Radio link settings** (frequencies, spreading factor, bandwidth, coding
+rate, power): the value is held while the station keeps running on the old
+one. `COMMIT` saves it with a copy of the previous configuration (answer
+`New Config Saved, radio link after RESTART`), and `RESTART` applies it. Then
+send `CFG=CONFIRM` within 10 minutes, on the new radio settings: without
+confirmation the station restores the previous configuration by itself and
+restarts. If the copy fails, `COMMIT` saves nothing and answers
+`CFG BACKUP FAILED, NOT SAVED`.
+
+Validated on the bench on 23 and 24 December 2026: settings, text in several
+messages, keys, confirmation, and automatic return after a frequency change
+that cut the link. Only some of the 80 settings were tried over the radio.
 
 ## 11. Troubleshooting and limits
 

@@ -75,4 +75,75 @@ Les requêtes non signées `?CFG=LORA.TXFORMAT,1` et `?KEY=?` ont reçu
 `AUTH REQUIRED`. La lecture signée `CFG=TXFORMAT,?` a renvoyé
 `lora.txFormat=0`. L’écriture signée de 1 et sa relecture ont renvoyé
 `lora.txFormat=1`. Ces vérifications couvrent les réglages cités parmi
-les 81 proposés par le panneau.
+les 81 proposés par le panneau à cette date ; `lora.rxActive` en a été
+retiré le 24 décembre (commit `a254d19`), il en reste 80.
+
+## Clés : remplacement, effacement et station sans clé
+
+Le 23 décembre entre 21:58 et 22:06 UTC, mêmes cartes et même firmware.
+Les commandes ont été signées par `ReserveEnvelope` de Graywolf et envoyées
+par le TNC2 de F4MLV-2 (outil `tools/remote_config_bench/`), chaque commande
+après la réponse à la précédente. Les clés des emplacements 2 sont des clés
+Ed25519 générées pour l’essai.
+
+| Commande | Réponse de GENATX |
+|---|---|
+| clé d’essai dans l’emplacement 2, id 2 | `KEY SAVED 2 2 bf79f9` |
+| autre clé d’essai dans le même emplacement, id 3 | `KEY SAVED 2 3 244166`, puis `KEY=?` → `2=3 244166` |
+| `KEY=2,CLEAR` | `KEY 1=1 9f67a0 2=-` |
+| `KEY=1,CLEAR`, signature obligatoire | `KEY LAST KEY, SET REQUIRED,0 FIRST` |
+| `KEY=REQUIRED,0` puis `KEY=1,CLEAR` | `KEY OPTIONAL`, puis `KEY 1=- 2=-` |
+| `KEY=REQUIRED,1` sans clé | `KEY NO KEY INSTALLED` |
+| clé de l’opérateur dans l’emplacement 1, id 1 | `KEY SAVED 1 1 9f67a0` |
+| `KEY=REQUIRED,1` puis `KEY=?` | `KEY REQUIRED`, puis `KEY 1=1 9f67a0 2=- REQUIRED` |
+
+L’empreinte `9f67a0` installée sur la station vide est celle de la clé de
+Graywolf. L’état final est celui du début de l’essai.
+
+## Parcours depuis le navigateur
+
+Le 23 décembre entre 22:12 et 22:48 UTC, depuis le volet ⚡ de la
+conversation avec GENATX, avec la file d’émission de Graywolf. Les commandes
+partent avec le chemin `WIDE1-1,WIDE2-1` et un numéro de message ; GENATX
+les acquitte avant de répondre.
+
+| Action | Réponse de GENATX |
+|---|---|
+| Read `lora.txFormat` | `lora.txFormat=0` |
+| Install signing key, emplacement 1 | `KEY 1 PART A OK`, puis `KEY SAVED 1 1 9f67a0` |
+| Read keys | `KEY 1=1 9f67a0 2=- REQUIRED` |
+| Confirm radio change | `CFG NOTHING TO CONFIRM` |
+| Set `beacon.statusPacket` à `Essai Navigateur depuis Graywolf du 23 decembre` | quatre parties, puis `beacon.statusPacket LEN=47 FNV=70184A8E` |
+| Set `beacon.statusPacket` vide | `beacon.statusPacket=` |
+
+L’empreinte `70184A8E` est celle du texte saisi. Le texte long n’a été
+reçu entier qu’après deux corrections de Graywolf (commit `dc59b1d6`) :
+des parties de 41 caractères dépassaient les 67 caractères du message signé
+dès que le compteur s’écrit sur deux chiffres, et la file d’émission ne
+garde pas l’ordre des messages. Le panneau coupe maintenant le texte à
+38 caractères et attend l’acquittement de chaque partie avant la suivante.
+Une réponse acquittée par GENATX n’est pas arrivée lors d’un premier Read ;
+Graywolf ne renvoie pas une commande déjà acquittée.
+
+## Retour automatique après une coupure de liaison
+
+Le 24 décembre, GENATX sur le firmware `a254d19` (build 10:08:37 UTC).
+`lora.rxFreq` et `lora.txFreq` ont été passés de 433 775 000 à 433 900 000 Hz,
+puis `COMMIT` (`New Config Saved, radio link after RESTART`) et `RESTART`
+à 10:25:49 UTC. À 10:26:40, la WebUI indiquait 433 900 000 Hz pour les
+deux fréquences et `?APRSV` envoyé sur 433,775 MHz est resté sans réponse.
+Aucune confirmation n’a été envoyée. À 10:36:53, la WebUI indiquait de
+nouveau 433 775 000 Hz, avec un SHA-256 du JSON complet de configuration,
+après tri des clés, identique à celui relevé avant l’essai (`97b829b0…`).
+GENATX a ensuite répondu par LoRa : `?APRSV`, `lora.rxFreq=433775000` et
+`CFG NOTHING TO CONFIRM`. Le même jour, `CFG=LORA.RXACTIVE,?` a reçu
+`CFG UNKNOWN`.
+
+## Limites
+
+Seuls `lora.txFormat`, `beacon.statusPacket`, `lora.power`,
+`lora.rxFreq`, `lora.txFreq` et `beacon.beaconFreq` ont été essayés par
+radio parmi les 80 réglages. Les autres ne sont vérifiés que par le test
+hôte et la correspondance avec la WebUI. Le délai observé pour le retour
+automatique, environ 11 minutes après le redémarrage, ne mesure pas la
+précision du minuteur.

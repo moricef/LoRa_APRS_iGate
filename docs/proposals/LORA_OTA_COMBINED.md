@@ -1,6 +1,6 @@
 ---
 title: "Firmware updates over LoRa — a combined approach"
-subtitle: "Proposal of 7 November 2026, status updated 14 December 2026 (signed manifest)"
+subtitle: "Proposal of 7 November 2026, status updated 24 December 2026 (settings and keys over LoRa)"
 lang: en
 geometry: margin=2cm
 ---
@@ -9,14 +9,17 @@ geometry: margin=2cm
 
 Page transfer through a relay and operator-led updates between direct
 neighbours are available. An 8 MB station can also store and serve an image
-for another board model. Local development builds support progress reports
-on the normal profile. Delta updates and automatic campaigns remain planned.
+for another board model. Progress reports on the normal profile and the
+operator-signed manifest are in the 15 December pre-releases. Since
+23 December, development builds also change the WebUI settings and the
+operator signing keys over LoRa. Delta updates and automatic campaigns
+remain planned.
 
 The next design decision is the partition table. The current radio update
 mechanism cannot change it, so sites will keep their installed layout until
 the next local reflash.
 
-## Implemented by 14 December 2026
+## Implemented by 24 December 2026
 
 - **Served updates.** Graywolf's **Served by** option lets the operator select
   a station to serve its running image to a direct neighbour of the same
@@ -29,11 +32,21 @@ the next local reflash.
   confirmation. The trial covered this direct link.
 - **Authorisation.** The serving station supplies the bytes. Graywolf
   authorises the target and the image by SHA-256 and signs activation.
-  Local development builds add an operator-signed package manifest
-  (Ed25519): a station that requires it refuses any image the operator did
-  not sign, whichever station supplies the bytes, and checks the key again
-  at resume, activation and reactivation. Validated on the bench on
-  14 December 2026, including a served update from a depot.
+  The operator-signed package manifest (Ed25519) is in the
+  [15 December firmware pre-release](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.3-20261215):
+  a station that requires it refuses any image the operator did not sign,
+  whichever station supplies the bytes, and checks the key again at resume,
+  activation and reactivation. Validated on the bench on 14 December 2026,
+  including a served update from a depot.
+- **Settings and keys over LoRa.** Development builds from 23 December accept
+  signed `CFG=` commands for 80 WebUI settings, and `KEY=` commands that
+  install, replace or remove an operator signing key and set the signature
+  policy, so that a remote site needs no visit. These commands are accepted
+  over LoRa only. A radio link change is held until the restart and comes
+  back by itself after 10 minutes without confirmation. Graywolf's
+  **Remote settings** panel sends them. Validated on the bench on 23 and
+  24 December 2026, including the automatic return after a frequency change
+  that cut the link.
 - **Additional command features.** Signed restart is available. The
   [Graywolf pre-release](https://github.com/moricef/graywolf/releases/tag/rxt-af58bd56)
   persists command counters per key and can resynchronise with stations
@@ -217,7 +230,8 @@ file and the image read back over USB. The check sent no firmware.
 ## Open points
 
 - Partition sizes, model limit and the codec module interface.
-- Key renewal over radio, and whether to refuse images older than the running one.
+- Whether to refuse images older than the running one. Key renewal over
+  radio is available with `KEY=` (see above).
 - Cost of the initial 60-second report interval on different radio profiles.
 - SNR thresholds for choosing SF7, SF9 or SF10.
 - Field trials: accessible sites first, never a site that will be out of reach.
