@@ -5,6 +5,8 @@ lang: en
 geometry: margin=2cm
 ---
 
+[Version française](LORA_OTA_COMBINED_fr.md)
+
 ## Summary
 
 Page transfer through a relay and operator-led updates between direct

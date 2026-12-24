@@ -33,11 +33,12 @@ Ce travail compare les formats et le coût des codecs. Il ne constitue pas
 une décision de format ni une validation de la chaîne complète de relayage.
 Les tailles avec RXT sont des estimations distinctes des essais de codec.
 
-[Mises à jour par LoRa : approche combinée](proposals/LORA_OTA_COMBINED.md) · [PDF](proposals/LORA_OTA_COMBINED.pdf)
-(en anglais), état au 14 décembre 2026. Couvre le transport par pages, les
-mises à jour servies entre voisins directs, le dépôt d’images et la vérification
-par radio du SHA-256 renvoyé par `HELLO` sur Heltec V3.2 après installation
-USB. Le suivi sur le profil normal est implémenté dans les versions locales.
+[Mises à jour par LoRa : approche combinée](proposals/LORA_OTA_COMBINED_fr.md) · [PDF français](proposals/LORA_OTA_COMBINED_fr.pdf) ·
+[English](proposals/LORA_OTA_COMBINED.md) · [English PDF](proposals/LORA_OTA_COMBINED.pdf)
+: état au 24 décembre 2026 et suite prévue. Couvre le transport par pages, les
+mises à jour servies entre voisins directs, le dépôt d’images, les tables P2, la
+vérification de la base signée d’un différentiel et le travail restant.
+Le suivi sur le profil normal est implémenté dans les versions locales.
 Le banc a validé le retour au profil normal après perte de rapports.
 
 [Transfert servi entre voisins et rapports de progression](proposals/LORA_OTA_SERVE.md)
