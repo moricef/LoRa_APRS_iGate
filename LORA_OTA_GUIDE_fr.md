@@ -116,8 +116,9 @@ PY
 ### Clés de signature de l’opérateur sur la station
 
 Le firmware de la pré-version `fw-ota2.3-20261215` ou plus récent vérifie les
-images signées avec la clé Ed25519 de l’opérateur. Les clés s’installent
-uniquement en local, jamais par radio :
+images signées avec la clé Ed25519 de l’opérateur. Les clés s’installent en
+local, ou par LoRa avec le firmware de la branche `experiment/lora-ota` à
+partir du commit `c1e340c` (voir la section 10, *Réglages et clés par LoRa*) :
 
 - **WebUI**, *Radio update signing keys* : saisir l’identifiant de clé et la
   clé publique de 43 caractères copiée avec **Copy public key** dans
@@ -133,7 +134,7 @@ option, les images non signées restent acceptées. Des réglages de signature
 signalés illisibles bloquent toute mise à jour par radio jusqu’à ce qu’ils
 soient enregistrés de nouveau. Conserver la sauvegarde exportée depuis
 Graywolf : si la clé privée est perdue, il faut installer une nouvelle clé
-publique en local sur chaque station.
+publique sur chaque station, en local ou par LoRa.
 
 ### Profils radio
 
@@ -410,6 +411,54 @@ temporaire pour joindre la station. Graywolf ne le règle pas automatiquement.
 Ces commandes ne transportent pas le firmware et ne coordonnent pas une
 bascule de plusieurs relais : le client binaire ci-dessus réalise le cycle
 de transfert. Ne pas précéder son lancement d’une bascule FAST manuelle.
+
+### Réglages et clés par LoRa
+
+À partir du commit `c1e340c` de `experiment/lora-ota`, la station accepte deux
+familles de commandes de plus. Elles doivent être signées et reçues par LoRa :
+une commande non signée, ou arrivée par APRS-IS, reçoit `AUTH REQUIRED`.
+Dans Graywolf, la partie **Remote settings** du volet ⚡ de la conversation
+les envoie sans avoir à les écrire.
+
+| Commande à faire signer | Effet |
+|---|---|
+| `CFG=<réglage>,?` | Lit un réglage ; réponse `<réglage>=<valeur>` |
+| `CFG=<réglage>,<valeur>` | Change un réglage en mémoire |
+| `CFG=<réglage>+,<suite>` | Ajoute la suite à un texte trop long pour un message |
+| `CFG=<réglage>,?<position>` | Relit un texte long à partir de cette position |
+| `CFG=CONFIRM` | Confirme un changement de liaison radio après le redémarrage |
+| `COMMIT` | Enregistre les réglages |
+| `KEY=<emplacement>,<id>,A,<22 caractères>` puis `KEY=<emplacement>,<id>,B,<21 caractères>` | Installe une clé publique de signature, en deux messages ; une clé déjà présente dans l’emplacement est remplacée |
+| `KEY=<emplacement>,CLEAR` | Efface une clé, sauf la dernière quand la signature est obligatoire |
+| `KEY=REQUIRED,1` ou `KEY=REQUIRED,0` | Rend la signature des images obligatoire ou facultative ; `1` est refusé sans clé |
+| `KEY=?` | Clés installées, empreintes et politique de signature |
+
+`<emplacement>` vaut 1 ou 2. Le `<réglage>` est le nom du champ de la WebUI, par exemple `lora.txFormat`
+ou `beacon.comment`, sans tenir compte de la casse. La partie après le dernier
+point suffit quand elle ne désigne qu’un réglage (`TXFORMAT`). La station
+accepte 80 réglages, chacun avec son type et ses bornes ; elle répond
+`CFG UNKNOWN`, `CFG RANGE`, `CFG VALUE`, `CFG LENGTH` ou `CFG SYNTAX` en cas
+d’erreur. Les textes gardent leur casse et leurs espaces. Pour un texte long,
+la réponse donne sa longueur et son empreinte FNV-1a au lieu de la valeur.
+
+Restent inaccessibles par LoRa : les mots de passe et identifiants (passcode
+APRS-IS, MQTT, WebUI, OTA, Wi-Fi), les réseaux Wi-Fi, l’indicatif, les
+réglages de gestion à distance, `lora.txActive` (commande `TX=`) et
+`lora.rxActive`, dont la coupure empêcherait toute commande par LoRa.
+
+**Réglages de liaison radio** (fréquences, facteur d’étalement, bande, taux de
+codage, puissance) : la valeur reste en attente, la station continue sur
+l’ancienne. `COMMIT` l’enregistre avec une copie de la configuration
+précédente (réponse `New Config Saved, radio link after RESTART`), puis
+`RESTART` l’applique. Il faut alors envoyer `CFG=CONFIRM` dans les 10 minutes,
+sur les nouveaux réglages radio : sans confirmation, la station reprend
+d’elle-même la configuration précédente et redémarre. Si la copie échoue,
+`COMMIT` n’enregistre rien et répond `CFG BACKUP FAILED, NOT SAVED`.
+
+Validé sur le banc le 23 et le 24 décembre 2026 : réglages, texte en
+plusieurs messages, clés, confirmation, et retour automatique après un
+changement de fréquence qui coupait la liaison. Seule une partie des
+80 réglages a été essayée par radio.
 
 ## 11. Erreurs courantes et limites
 

@@ -32,6 +32,41 @@ claim that it is always the strongest or most robust RF path.
 A directly received first copy therefore records `DIRECT`, even if a relayed
 copy follows. A later packet with different information can teach a new route.
 
+## Passive two-path observations (experimental)
+
+Each station now has two RAM-only observations, primary and alternative, with
+independent `millis()` timestamps. A later RF copy inside the 25-second window
+can teach an alternative without changing the selected transmit path. Receiving
+an already stored route refreshes only that observation. A third distinct route
+replaces the alternative. When the existing first-copy policy selects a new
+primary, the old primary becomes the alternative with its original timestamp.
+`DIRECT` is valid; malformed routes do not create observations.
+Copies whose used path contains our own callsign or tactical name are excluded
+from both observations and transmit route selection, even after 25 seconds.
+Hearing our own digipeat again does not claim the first-copy slot for route
+learning. Route identity comparisons ignore case.
+
+Each observation expires independently after `rememberStationTime` minutes,
+when the station table is next accessed. Expiration never promotes an alternative.
+The operational route returned by `getReturnPath` retains its existing lifetime
+and recently-heard eligibility rules. This passive cache does not extend them.
+
+Serial diagnostics show `[RETURN-PATH] Observed alternative for ... via ... at
+millis=... (not selected)`. Local replies and APRS-IS downlinks still use only
+the existing selected route. No discovery traffic, extra retries, WIDE fallback
+or ACK-based route confirmation is added.
+The alternative is logged only when observed or replaced, not on each primary
+refresh. APRS objects do not allocate the station observation cache.
+
+Software checks: `make -C test/return_route_host test` and
+`make -C test/packet_dedup_host test` cover observations, independent timestamps,
+replacement, invalid routes, expiry, timer wrap and unchanged constructed reply
+and third-party bytes. The TTGO build compiles. Physical observation remains
+untested; the historical RF tests below do not validate this addition.
+An integration test compiles the actual `station_utils.cpp` with hardware stubs,
+checking reflected copies, selected paths, independent expiry, diagnostics,
+an empty transmit queue and zero radio calls. ASan/UBSan pass on this integration.
+
 ## Safety and lifetime
 
 - A learned route expires with the existing `rememberStationTime` entry.

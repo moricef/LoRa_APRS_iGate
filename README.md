@@ -12,7 +12,7 @@ documents déplacés contiennent un lien vers leur nouvel emplacement.
 | RXT | [RXT.md](RXT.md) | Transport et comportement du firmware ; point d’entrée pour RXT |
 | Format natif : objectifs | [Français](LORA_APRS_NATIVE_FORMAT_fr.md) · [English](LORA_APRS_NATIVE_FORMAT.md) | Architecture proposée, distincte du périmètre déjà implémenté |
 | Format natif : octets | [Français](LORA_APRS_NATIVE_FRAME_DRAFT0_fr.md) · [English](LORA_APRS_NATIVE_FRAME_DRAFT0.md) | Brouillon 0 implémenté et testé ; format expérimental |
-| Routage retour des messages | [Français](REVERSE_MESSAGE_ROUTING_fr.md) · [English](REVERSE_MESSAGE_ROUTING.md) | Fonctionnement et limites du chemin retour appris |
+| Routage retour des messages | [Français](REVERSE_MESSAGE_ROUTING_fr.md) · [English](REVERSE_MESSAGE_ROUTING.md) | Chemin retour appris et observation passive expérimentale de deux chemins |
 | Doublons APRS-IS et aprs.fi | [Note de référence](APRS_IS_DUPLICATE_HANDLING_fr.md) | Règles à relire avant toute analyse de doublons |
 | Référence APRS-IS | [Markdown](APRS_IS_REFERENCE.md) · [PDF](APRS_IS_REFERENCE.pdf) | Référence complémentaire |
 | Authentification distante | [Français](REMOTE_CONTROL_AUTH_DRAFT_FR.md) · [English](REMOTE_CONTROL_AUTH_DRAFT.md) | Protocole, commandes RXT signées, sauvegarde ; correction OTA du 8 décembre : commandes sans digi et date de build par radio ; guide opérateur Graywolf distinct |
@@ -34,8 +34,15 @@ une décision de format ni une validation de la chaîne complète de relayage.
 Les tailles avec RXT sont des estimations distinctes des essais de codec.
 
 [Mises à jour par LoRa : approche combinée](proposals/LORA_OTA_COMBINED.md) · [PDF](proposals/LORA_OTA_COMBINED.pdf)
-(en anglais) : transport par pages testé, différentiel, disposition de la flash,
-campagnes automatiques ou pilotées. Proposition, pas une décision.
+(en anglais), état au 14 décembre 2026. Couvre le transport par pages, les
+mises à jour servies entre voisins directs, le dépôt d’images et la vérification
+par radio du SHA-256 renvoyé par `HELLO` sur Heltec V3.2 après installation
+USB. Le suivi sur le profil normal est implémenté dans les versions locales.
+Le banc a validé le retour au profil normal après perte de rapports.
+
+[Transfert servi entre voisins et rapports de progression](proposals/LORA_OTA_SERVE.md)
+(en anglais). Décrit la négociation du suivi avec Graywolf, la reprise du
+service APRS par le contrôleur et le retour au profil de transfert.
 
 [OTA LoRa expérimental](proposals/LORA_OTA_BENCH_fr.md) : banc autonome,
 puis intégration iGate avec armement radio, confirmation du démarrage
@@ -80,6 +87,9 @@ spécification actuelle.
 | 11 novembre 2026 | [Reprise OTA sur la liaison relayée et atténuée](tests/2026-11-11/OTA_PROFILE_RECOVERY_ATTENUATED_fr.md) · [English](tests/2026-11-11/OTA_PROFILE_RECOVERY_ATTENUATED.md) : cinq passages ciblés avec la console de MLV-15 ; deux échantillons de 64 Ko vérifiés après reprise durable, trois échecs sur le trajet retour rapide ; retour au profil normal corrigé et vérifié |
 | 13 novembre 2026 | [Transfert OTA d'une image complète par un relais](tests/2026-11-13/VALIDATION_OTA_IMAGE_COMPLETE_20261113_fr.md) · [English](tests/2026-11-13/FULL_IMAGE_RELAYED_OTA_VALIDATION_20261113_en.md) : image de 1 782 064 octets vérifiée sans activation, avec reprise après une perte de liaison |
 | 14 novembre 2026 | [Cycle OTA complet par un relais](tests/2026-11-14/VALIDATION_CYCLE_OTA_COMPLET_20261114_fr.md) · [English](tests/2026-11-14/FULL_RELAYED_OTA_CYCLE_VALIDATION_20261114_en.md) : montage, préparation, commande du client Python, résultats et preuves horodatées ; image complète vérifiée et activée, rollback automatique, seconde activation et confirmation finale |
+| 14 décembre 2026 | [Rapports OTA sur le profil normal](tests/2026-12-14/RAPPORTS_OTA_fr.md) · Transfert depuis un dépôt, reprise du suivi, réception APRS et contrôle final |
+| 14 décembre 2026 | [Manifeste signé par l’opérateur](tests/2026-12-14/MANIFESTE_SIGNE_fr.md) · Refus vérifiés par la station, révocation de clé, mise à jour signée servie depuis un dépôt |
+| 23 décembre 2026 | [Configuration signée par LoRa](tests/2026-12-23/CONFIGURATION_LORA_fr.md) · Texte en quatre messages, clé opérateur, confirmation et retour automatique après dix minutes |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans

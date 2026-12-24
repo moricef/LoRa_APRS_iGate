@@ -124,6 +124,51 @@ contrôleur doit se fier à cette réponse, elle doit aussi être authentifiée.
 La persistance et l'authentification des résultats restent à concevoir ; un
 ACK APRS ordinaire ne les remplace pas.
 
+### Resynchronisation du compteur (`RCC`) — 13 décembre 2026
+
+Un contrôleur qui a perdu son compteur (base perdue, nouvelle fiche de clé)
+enverrait des compteurs déjà acceptés par l'iGate, qui les ignore sans
+répondre. L'iGate communique donc son plus haut compteur accepté à son
+contrôleur autorisé, dans une réponse authentifiée :
+
+```text
+RCC <plus haut compteur accepté, base 36> <nonce> <étiquette>
+```
+
+L'étiquette est un HMAC-SHA-256 sous la clé de commande portant sur le domaine
+ASCII `LORA-APRS-RCC`, un octet de version `1`, puis l'indicatif-SSID du
+contrôleur, le `Config.callsign` de l'iGate et le nonce, chacun précédé de sa
+longueur sur 2 octets gros-boutiens, et le compteur sur 8 octets
+gros-boutiens ; tronqué à 12 octets et encodé en Base64URL sans remplissage
+(16 caractères), comme les étiquettes de commande. Le marqueur ` *xy*` qui
+termine toute réponse de l'iGate n'en fait pas partie.
+
+La réponse est envoyée dans deux cas :
+
+- à la requête non signée `?RCC <nonce>` (nonce : 1 à 13 caractères
+  `0-9A-Z`), seulement si une clé est installée, si l'expéditeur est le
+  contrôleur autorisé et si la requête ne vient pas d'APRS-IS alors que les
+  commandes sont limitées à la RF ;
+- d'elle-même, quand une commande signée (ordinaire ou `OTA=`) arrive avec un
+  compteur inférieur d'au moins 64 au plus haut accepté. Cette commande n'est
+  pas exécutée ; le nonce est son compteur, en base 36. Une répétition à
+  l'intérieur de la fenêtre reste un doublon silencieux.
+
+Le contrôleur n'accepte une réponse que si l'étiquette est valide et si le
+nonce est l'un des siens, et il ne fait jamais que monter son compteur. Une
+réponse authentique rejouée ne peut annoncer qu'un compteur réellement atteint
+par l'iGate, ce qui ne change rien ; un compteur élevé falsifié est rejeté par
+l'étiquette. Après une réponse spontanée, le contrôleur peut signer de nouveau
+la commande refusée avec un nouveau compteur : elle n'a pas été exécutée. Il
+ne doit pas renvoyer une commande simplement faute de réponse.
+
+Implémentation : `REMOTE_AUTH::counterAnswer` (`src/remote_auth.cpp`), appelée
+depuis `src/query_utils.cpp` et, pour les commandes `OTA=`, depuis
+`src/rf_ota.cpp`. Graywolf `rxt-af58bd56` implémente le côté contrôleur.
+Vérifié en RF le 13 décembre 2026 avec une TTGO : `?RCC` a reçu le compteur de
+l'iGate, et une commande refusée au compteur 2 face à un iGate à 101 a reçu la
+réponse, puis a été exécutée une fois au compteur 102.
+
 ## Déploiement et compatibilité
 
 - Installer les secrets par une voie locale ou administrative de confiance,
