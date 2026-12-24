@@ -31,4 +31,6 @@ commande répétée vers GENATX.
 
 Le premier essai a été fait avec un programme provisoire, le second avec
 [`delta_base_bench`](../../../tools/lora_ota/delta_base_bench/main.go).
+Le code OTA essayé est identique à celui du commit `70f687d7` de
+`feature/dec406`, la version de Graywolf utilisée.
 Ils ne portent ni sur le transfert ni sur l’application d’un différentiel.
