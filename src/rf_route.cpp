@@ -278,15 +278,36 @@ void tick() {
         nextCacheSend=millis()+(queuedBlocks?5:80); // allow the target's page commit before the query
     }
 }
+// Correlate both consoles with the op=6 offset in Graywolf's transfer log.
+// Never print the frame, session nonce, or an untrusted station string.
+static void traceHello(const routeota::View& v,const char* action) {
+    const char* kind=routeota::helloKind(v);
+    if(!kind)return;
+    Serial.printf("[RFROUTE] HELLO offset=%lu role=%u phase=%u %s %s\n",
+        (unsigned long)labota::get32(v.inner+13),unsigned(role),unsigned(v.phase),kind,action);
+}
 bool handle(const uint8_t* f,size_t n) {
     if(n<3||memcmp(f,"\x3c\xff\x7d",3))return false;
-    if(!role)return true;
     routeota::View v;
-    if(!routeota::parse(f,n,v)||!verified(f,n)) {++badTags;return true;}
+    if(!routeota::parse(f,n,v)) {
+        if(role)++badTags;
+        return true;
+    }
+    if(!role) {traceHello(v,"ignore:no-route");return true;}
+    if(!verified(f,n)) {
+        ++badTags;
+        traceHello(v,"drop:route-auth");
+        return true;
+    }
     const uint8_t* inner=v.inner;
-    if(role==ROLE_RELAY && paused) {++wrongPhase;return true;}
+    if(role==ROLE_RELAY && paused) {++wrongPhase;traceHello(v,"drop:paused");return true;}
     if(role==ROLE_TARGET) {
-        if(v.phase!=routeota::RELAY_TARGET || !address(v.hopSource,via) || !address(inner+19,controller) || !address(inner+27,target) || inner[4]==128) {++wrongPhase;return true;}
+        if(v.phase!=routeota::RELAY_TARGET || !address(v.hopSource,via) || !address(inner+19,controller) || !address(inner+27,target) || inner[4]==128) {
+            ++wrongPhase;
+            traceHello(v,"ignore:phase-or-address");
+            return true;
+        }
+        traceHello(v,"deliver");
         ++requests;replyContext=true;RF_OTA::handle(inner,v.size);replyContext=false;return true;
     }
     if(routeota::downstreamFrom(v,controller,previousHop) && address(inner+19,controller) && address(inner+27,target) && inner[4]!=128) {
@@ -346,7 +367,9 @@ bool handle(const uint8_t* f,size_t n) {
             return true;
         }
         uint8_t out[255];size_t count=encode(routeota::RELAY_TARGET,inner,v.size,out);
-        if(!count||!LoRa_Utils::sendOtaFrame(out,count))++txErrors;else ++requests;
+        bool sent=count && LoRa_Utils::sendOtaFrame(out,count);
+        if(!sent)++txErrors;else ++requests;
+        traceHello(v,sent?"forward:down":"error:down");
     } else if(routeota::upstreamFrom(v,target,nextHop) && active && address(inner+19,target) && address(inner+27,controller) &&
               inner[4]==128 && v.size>=57 && inner[35]==expectedOp && labota::get32(inner+13)==expectedOffset &&
               (expectedOp==6 || !memcmp(inner+5,expectedNonce,8))) {
@@ -370,13 +393,17 @@ bool handle(const uint8_t* f,size_t n) {
         }
         uint8_t out[255];size_t count=encode(routeota::RELAY_CONTROLLER,inner,v.size,out);
         bool sent=count && LoRa_Utils::sendOtaFrame(out,count);if(!sent)++txErrors;else ++responses;
+        traceHello(v,sent?"forward:up":"error:up");
         if(sent && inner[36]==0) {
             if(expectedOp==11)profile.prepare(millis(),proposedFast.lease);
             if(expectedOp==12)profile.requestReturn(millis());
             if(expectedOp==5)stop();
             if((expectedOp==32 && stateProbeOnly) || expectedOp==35)stop();
         }
-    } else ++wrongPhase;
+    } else {
+        ++wrongPhase;
+        traceHello(v,"ignore:route-or-session");
+    }
     return true;
 }
 void setupWeb(AsyncWebServer* server) {

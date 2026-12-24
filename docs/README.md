@@ -90,6 +90,7 @@ spécification actuelle.
 | 14 décembre 2026 | [Rapports OTA sur le profil normal](tests/2026-12-14/RAPPORTS_OTA_fr.md) · Transfert depuis un dépôt, reprise du suivi, réception APRS et contrôle final |
 | 14 décembre 2026 | [Manifeste signé par l’opérateur](tests/2026-12-14/MANIFESTE_SIGNE_fr.md) · Refus vérifiés par la station, révocation de clé, mise à jour signée servie depuis un dépôt |
 | 23 décembre 2026 | [Configuration signée par LoRa](tests/2026-12-23/CONFIGURATION_LORA_fr.md) · Texte en quatre messages, clé opérateur, confirmation et retour automatique après dix minutes |
+| 24 décembre 2026 | [Diagnostic HELLO par relais](tests/2026-12-24/HELLO_RELAIS_fr.md) · Réponse authentifiée et refus d’un compteur périmé observés sur deux consoles |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans

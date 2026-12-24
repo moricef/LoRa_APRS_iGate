@@ -22,6 +22,7 @@ struct SerialStub {
     bool closed = false;
     std::string input;
     unsigned reads = 0;
+    void println(const char*) { throw std::runtime_error("unexpected console output"); }
     int available() { return closed ? -1 : int(input.size()); }
     int read() {
         if (available() <= 0) throw std::runtime_error("read without data");
@@ -34,6 +35,12 @@ unsigned serialLength = 0;
 bool serialOverflow = false;
 std::vector<std::string> commands;
 bool bridgeCommand(const char* line) { commands.emplace_back(line); return true; }
+// Bridge commands must never reach the signing handlers.
+void signingKeyCommand(char*) { throw std::runtime_error("unexpected signing key command"); }
+void printSigningState() { throw std::runtime_error("unexpected signing state query"); }
+namespace OTA_SIGNING {
+bool setRequired(bool) { throw std::runtime_error("unexpected signing policy change"); }
+}
 uint32_t now = 1;
 uint32_t millis() { return now; }
 unsigned kicks = 0;

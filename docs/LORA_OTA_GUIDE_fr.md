@@ -486,6 +486,29 @@ Références : [protocole et intégration](proposals/LORA_OTA_BENCH_fr.md),
 [résultats matériels](tests/2026-11-01/OTA_BLOCK_SIZES_fr.md),
 [comparaison des blocs](proposals/LORA_OTA_BLOCK_BENCH_fr.md).
 
+### Suivre un HELLO via un relais
+
+Utiliser sur le relais et la cible un build avec les traces HELLO
+(ajoutées après la publication OTA2.4). Ouvrir les deux consoles USB à
+115200 bit/s et attendre la fin du démarrage. Enregistrer les lignes
+`[RFROUTE]` et `[RFOTA] HELLO` pendant **Check preparation** dans Graywolf.
+Relever dans le journal de transfert le champ `offset` de `rf_tx` avec
+`op=6`. Les tentatives d’un même HELLO gardent ce numéro.
+
+| Où chercher le même offset | Trace attendue | Ce qu’elle établit |
+|---|---|---|
+| Relais | `phase=0 request forward:down` | Le relais a réémis la demande. |
+| Cible | `phase=1 request deliver` | La cible a transmis la demande au traitement OTA. |
+| Cible | `status=0 reply=sent` | La cible a accepté la demande et émis la réponse. Le statut 5 indique une session occupée. |
+| Relais | `phase=2 reply forward:up` | Le relais a réémis la réponse vers le contrôleur. |
+
+Une émission réussie ne prouve pas la réception au saut suivant. La cible
+peut aussi entendre et ignorer les phases 0 et 3. Vérifier la dernière
+étape observée et le motif éventuel. `drop:route-auth` concerne l’enveloppe
+du trajet, `drop:command-auth` la commande destinée à la cible et
+`drop:counter` un compteur déjà atteint ou dépassé. Une trame illisible
+peut ne laisser aucune trace. Conserver les horaires des deux captures.
+
 ## Coordination de profils de service differents
 
 Le firmware unifie `4.0.2RXT-OTA2.2` comprend une coordination v1 commune aux

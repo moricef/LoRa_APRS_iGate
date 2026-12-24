@@ -14,6 +14,20 @@ int main() {
             out[4]=4;assert(!routeota::parse(out,n+16,view));
         }
     }
+    // The first tag byte of an empty ACK must not be read as an opcode.
+    inner[4]=128;
+    inner[35]=6;
+    for(size_t size:{size_t(51),size_t(56),size_t(57)}) {
+        inner[18]=uint8_t(size-51);
+        auto n=routeota::envelope(2,hop,inner,size,out);
+        assert(routeota::parse(out,n+16,view));
+        if(size<57)assert(!routeota::helloKind(view));
+        else assert(!strcmp(routeota::helloKind(view),"reply"));
+    }
+    out[13+4]=6;
+    assert(!strcmp(routeota::helloKind(view),"request"));
+    out[13+4]=2;
+    assert(!routeota::helloKind(view));
     assert(!routeota::envelope(0,hop,inner,227,out));assert(!routeota::envelope(4,hop,inner,51,out));
     assert(!routeota::parse(out,256,view));
     uint8_t restart[52]{},nonce[8]={1,2,3,4,5,6,7,8};

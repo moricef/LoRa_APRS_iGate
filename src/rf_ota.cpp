@@ -375,6 +375,11 @@ void sendServeStatus(const uint8_t* recipient,uint32_t offset,Status result,bool
         LoRa_Utils::sendOtaFrame(frame,sizeof frame,report);
     }
 }
+void traceHello(const uint8_t* request,const char* event) {
+    if(request[4]==HELLO)
+        Serial.printf("[RFOTA] HELLO offset=%lu %s\n",(unsigned long)get32(request+13),event);
+}
+
 void reply(const uint8_t* request,Status result) {
     uint8_t frame[160]{};memcpy(frame,"\x3c\xff\x7e\x02",4);frame[4]=ACK;
     memcpy(frame+5,nonce,8);memcpy(frame+13,request+13,4);
@@ -453,8 +458,16 @@ void reply(const uint8_t* request,Status result) {
     memcpy(frame+51,versionNumber.c_str(),vl);
     copyRunningImageSha(running, frame + 51 + vl);
     size_t len=51+vl+32;size_t body=len-35;frame[17]=uint8_t(body>>8);frame[18]=uint8_t(body);
-    uint8_t digest[32];if(!REMOTE_AUTH::otaTag(frame,len,digest))return;
-    memcpy(frame+len,digest,16);LoRa_Utils::sendOtaFrame(frame,len+16);
+    uint8_t digest[32];
+    if(!REMOTE_AUTH::otaTag(frame,len,digest)) {
+        traceHello(request,"error:reply-auth");
+        return;
+    }
+    memcpy(frame+len,digest,16);
+    bool sent=LoRa_Utils::sendOtaFrame(frame,len+16);
+    if(request[4]==HELLO)
+        Serial.printf("[RFOTA] HELLO offset=%lu status=%u reply=%s\n",
+            (unsigned long)get32(request+13),unsigned(result),sent?"sent":"failed");
 }
 void cancel() {
     reports={};
@@ -849,28 +862,48 @@ bool servedFrame(const uint8_t* f,size_t n) {
 }
 bool handle(const uint8_t* f,size_t n) {
     if(n<3||memcmp(f,"\x3c\xff\x7e",3))return false;
-    if(n<51||n>255||f[3]!=2||isUpdatingOTA||!Config.loramodule.txActive||Config.digi.ecoMode!=0)return true;
+    if(n<51||n>255||f[3]!=2)return true;
+    if(isUpdatingOTA||!Config.loramodule.txActive||Config.digi.ecoMode!=0) {
+        traceHello(f,"drop:radio-unavailable");
+        return true;
+    }
     size_t body=(size_t(f[17])<<8)|f[18];
     if(server.active() && f[4]==labota::ServeEngine::ACK_OP && !memcmp(f+19,server.target,8)) {
         server.reply(f,n);return true; // the target answering what this station serves
     }
     // Data from the station named by SERVE_SOURCE carries no key of ours.
     const bool served=armed && address(f+27,Config.callsign) && serveSource.accepts(f,n,nonce);
-    if(!served && (n!=51+body || !address(f+27,Config.callsign) ||
-       !address(f+19,Config.remoteManagement.authController) || !equalTag(f,n)))return true;
+    if(!served) {
+        if(n!=51+body || !address(f+27,Config.callsign) || !address(f+19,Config.remoteManagement.authController)) {
+            traceHello(f,"ignore:length-or-address");
+            return true;
+        }
+        if(!equalTag(f,n)) {
+            traceHello(f,"drop:command-auth");
+            return true;
+        }
+    }
     uint32_t offset=get32(f+13);uint8_t op=f[4];
     // A stateless, challenge-correlated proof never arms a new transfer.
     if(op==RADIO_STATE) {if(!body)radioStateReply(f,labota::OK);return true;}
     if(op==HELLO) {
-        if(body||memcmp(f+5,"\0\0\0\0\0\0\0\0",8)||!offset)return true;
+        if(body||memcmp(f+5,"\0\0\0\0\0\0\0\0",8)||!offset) {
+            traceHello(f,"drop:format");
+            return true;
+        }
         if(armed) {
             if(offset==helloCounter && !memcmp(peer,f+19,8))reply(f,labota::OK);
             else reply(f,labota::BUSY);
             return true;
         }
-        Preferences p;if(!p.begin("rf-ota",false))return true;
+        Preferences p;
+        if(!p.begin("rf-ota",false)) {traceHello(f,"error:counter-open");return true;}
         uint32_t previous=p.getUInt("counter",0);
-        if(offset<=previous || p.putUInt("counter",offset)!=sizeof(uint32_t)) {p.end();return true;}
+        if(offset<=previous || p.putUInt("counter",offset)!=sizeof(uint32_t)) {
+            p.end();
+            traceHello(f,offset<=previous?"drop:counter":"error:counter-save");
+            return true;
+        }
         p.end();esp_fill_random(nonce,8);memcpy(peer,f+19,8);helloCounter=offset;
         armed=true;armedAt=lastPacket=millis();sessionManifestReady=false;reply(f,labota::OK);
         Serial.println("[RFOTA] Authenticated session armed");return true;

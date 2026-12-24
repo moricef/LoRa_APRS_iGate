@@ -13,6 +13,12 @@ inline bool parse(const uint8_t* f,size_t n,View& v) {
     size_t body=(size_t(v.inner[17])<<8)|v.inner[18];
     return v.size==51+body;
 }
+// Only inspect the body after parse() has checked both frame lengths.
+inline const char* helloKind(const View& v) {
+    if(v.inner[4]==6)return "request";
+    if(v.inner[4]==128 && v.size>=57 && v.inner[35]==6)return "reply";
+    return nullptr;
+}
 inline bool named(const uint8_t* field,const char* station) {
     uint8_t b[8]{};size_t n=strlen(station);if(!n||n>8)return false;memcpy(b,station,n);return !memcmp(b,field,8);
 }

@@ -470,6 +470,29 @@ References: [protocol and integration](proposals/LORA_OTA_BENCH_fr.md),
 [hardware results](tests/2026-11-01/OTA_BLOCK_SIZES.md),
 [block-size comparison](proposals/LORA_OTA_BLOCK_BENCH.md).
 
+### Tracing HELLO through one relay
+
+Use builds with HELLO tracing on both the relay and the target. This
+feature was added after the OTA2.4 release. Open both USB consoles at
+115200 bit/s and wait for startup to finish. Capture the `[RFROUTE]` and
+`[RFOTA] HELLO` lines while running **Check preparation** in Graywolf.
+Find the `offset` of the `rf_tx` event with `op=6` in the transfer log.
+Retries of the same HELLO keep this number.
+
+| Where to match the offset | Expected trace | What it establishes |
+|---|---|---|
+| Relay | `phase=0 request forward:down` | The relay retransmitted the request. |
+| Target | `phase=1 request deliver` | The target passed the request to its OTA handler. |
+| Target | `status=0 reply=sent` | The target accepted the request and sent a reply. Status 5 means busy. |
+| Relay | `phase=2 reply forward:up` | The relay retransmitted the reply to the controller. |
+
+A successful transmission does not prove reception at the next hop.
+The target may also overhear and ignore phases 0 and 3. Check the last
+observed step and any reason given. `drop:route-auth` refers to the hop
+envelope, `drop:command-auth` to the command for the target and
+`drop:counter` to a counter at or below the last accepted value. An
+unreadable frame may leave no trace. Keep timestamps for both captures.
+
 ## Coordination across service profiles
 
 The unified firmware `4.0.2RXT-OTA2.2` includes coordination v1 for the
