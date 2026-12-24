@@ -92,6 +92,7 @@ spécification actuelle.
 | 23 décembre 2026 | [Configuration signée par LoRa](tests/2026-12-23/CONFIGURATION_LORA_fr.md) · Texte en quatre messages, clé opérateur, confirmation et retour automatique après dix minutes |
 | 24 décembre 2026 | [Diagnostic HELLO par relais](tests/2026-12-24/HELLO_RELAIS_fr.md) · Réponse authentifiée et refus d’un compteur périmé observés sur deux consoles |
 | 24 décembre 2026 | [Tables de partitions P2](tests/2026-12-24/PARTITIONS_P2_fr.md) · Démarrage du TTGO sur les deux emplacements et contrôle par LoRa via la Heltec |
+| 24 décembre 2026 | [Base signée d’un différentiel](tests/2026-12-24/BASE_DIFFERENTIEL_fr.md) · Base différente refusée et base identique vérifiée par LoRa via un relais |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans
