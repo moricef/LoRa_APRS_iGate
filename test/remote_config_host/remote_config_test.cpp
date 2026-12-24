@@ -83,7 +83,7 @@ int main() {
     REMOTE_CONFIG::captureBootLink();
     check(!REMOTE_CONFIG::linkChanged(), "link unchanged");
     expect("LORA.RXFREQ,433900000", "lora.rxFreq=433900000 LINK AFTER COMMIT+RESTART");
-    expect("LORA.RXACTIVE,0", "lora.rxActive=0 LINK AFTER COMMIT+RESTART");
+    expect("LORA.RXACTIVE,0", "CFG UNKNOWN");
     check(Config.loramodule.rxFreq == 433775000 && Config.loramodule.rxActive, "running link untouched");
     check(REMOTE_CONFIG::linkStaged(), "link staged");
     expect("LORA.RXFREQ,?", "lora.rxFreq=433900000 LINK AFTER COMMIT+RESTART");
@@ -91,7 +91,7 @@ int main() {
     check(Config.loramodule.txFormat == 2, "txFormat applied");
     LoraModule running;
     REMOTE_CONFIG::applyStagedLink(running);
-    check(Config.loramodule.rxFreq == 433900000 && !Config.loramodule.rxActive, "file gets staged link");
+    check(Config.loramodule.rxFreq == 433900000 && Config.loramodule.rxActive, "file gets staged link");
     check(Config.loramodule.txFormat == 2, "file keeps txFormat");
     REMOTE_CONFIG::restoreRunningLink(running);
     check(Config.loramodule.rxFreq == 433775000 && Config.loramodule.rxActive, "running link restored");

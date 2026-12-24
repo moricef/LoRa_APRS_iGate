@@ -31,6 +31,9 @@ namespace REMOTE_CONFIG {
         constexpr size_t kAnswerText = 40;
         constexpr size_t kAnswerMax  = 62;
 
+        // lora.rxActive and lora.txActive are not reachable: switching
+        // reception off would cut every LoRa command, CFG=CONFIRM included,
+        // and TX= already switches transmission.
         const Setting* table(size_t& count) {
             static const Setting settings[] = {
                 // Station
@@ -71,7 +74,6 @@ namespace REMOTE_CONFIG {
                 { "digi.regionalAliases",           Kind::Text,   &Config.digi.regionalAliases, 0, 60, kUpper },
                 { "digi.regionalMaxHops",           Kind::Int,    &Config.digi.regionalMaxHops, 1, 9, 0 },
                 // LoRa
-                { "lora.rxActive",                  Kind::Bool,   &Config.loramodule.rxActive, 0, 1, kLink },
                 { "lora.rxFreq",                    Kind::Long,   &Config.loramodule.rxFreq, 137000000, 1020000000, kLink },
                 { "lora.rxSpreadingFactor",         Kind::Int,    &Config.loramodule.rxSpreadingFactor, 5, 12, kLink },
                 { "lora.rxCodingRate4",             Kind::Int,    &Config.loramodule.rxCodingRate4, 5, 8, kLink },
@@ -191,8 +193,8 @@ namespace REMOTE_CONFIG {
         }
 
         // Radio link settings are staged: they are written to the file by
-        // COMMIT and take effect at the restart, so that a change such as
-        // lora.rxActive=0 cannot cut the link before COMMIT.
+        // COMMIT and take effect at the restart, so that a wrong frequency
+        // cannot cut the link before COMMIT.
         LoraModule staged{};
         bool       stagedActive = false;
 

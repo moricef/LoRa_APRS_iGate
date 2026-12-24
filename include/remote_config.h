@@ -25,7 +25,7 @@ namespace REMOTE_CONFIG {
     std::string process(const std::string& argument);
 
     // Radio link settings (frequencies, spreading factors, bandwidths,
-    // coding rates, power, reception): a change cuts the link if it is
+    // coding rates, power): a change cuts the link if it is
     // wrong. It is staged, not applied: COMMIT writes it to the file, with
     // an automatic rollback, and it takes effect at the restart.
     void captureBootLink();
