@@ -67,13 +67,15 @@ Sur 8 Mio, chaque emplacement du dépôt commence à son ancienne adresse
 que chaque image et chaque reprise dans le dépôt tient dans 1 920 Kio.
 Un troisième firmware complet ne tient pas en flash avec les deux applications.
 
-Dans la version de développement, une station peut installer un correctif
+À partir de l’OTA2.6, une station peut installer un correctif
 signé, créé et envoyé par Graywolf. Le TTGO le garde dans `delta0`, ce qui
 demande la table P2. Les cartes de 8 Mio utilisent un emplacement du dépôt
 d’images, avec la table historique : `delta0` et `delta1` n’y servent pas.
-Les pré-versions OTA2.4 publiées ne savent pas appliquer un correctif. Voir
+Le flasher installe la table historique : une TTGO flashée ainsi se met à
+jour par image complète. L’OTA2.4 ne sait pas appliquer un correctif. Voir
 les essais sur [Heltec V3.2](tests/2026-12-25/DELTA_APPLICATION_fr.md) et
-sur [TTGO à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md).
+sur [TTGO à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md), puis
+l’[installation de l’OTA2.6 depuis Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md).
 
 Sur TTGO, SPIFFS passe de 128 à 64 Kio et le coredump de 64 à 32 Kio.
 Le nouveau plafond peut empêcher l’enregistrement d’un diagnostic de panne
@@ -552,7 +554,7 @@ Références : [protocole et intégration](proposals/LORA_OTA_BENCH_fr.md),
 ### Suivre un HELLO via un relais
 
 Utiliser sur le relais et la cible un build avec les traces HELLO
-(ajoutées après la publication OTA2.4). Ouvrir les deux consoles USB à
+(OTA2.6 ou ultérieur). Ouvrir les deux consoles USB à
 115200 bit/s et attendre la fin du démarrage. Enregistrer les lignes
 `[RFROUTE]` et `[RFOTA] HELLO` pendant **Check preparation** dans Graywolf.
 Relever dans le journal de transfert le champ `offset` de `rf_tx` avec

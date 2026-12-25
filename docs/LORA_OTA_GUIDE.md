@@ -63,13 +63,15 @@ The last 128 KiB of each former slot become two separate regions,
 fits in 1,920 KiB before migrating. There is
 no space for a third full-size depot image alongside both apps.
 
-In the development version a station can install a signed patch created and
+From OTA2.6 on, a station can install a signed patch created and
 sent by Graywolf. The TTGO keeps it in `delta0`, which requires table P2. The
 8 MiB boards use an image depot slot with the original table: `delta0` and
-`delta1` are not used there. The published OTA2.4 prereleases cannot apply a
+`delta1` are not used there. The web flasher installs the original table:
+a TTGO flashed that way is updated with complete images. OTA2.4 cannot apply a
 patch. See the tests (in French) on
 [Heltec V3.2](tests/2026-12-25/DELTA_APPLICATION_fr.md) and on
-[TTGO through a relay](tests/2026-12-25/DELTA_RELAIS_fr.md).
+[TTGO through a relay](tests/2026-12-25/DELTA_RELAIS_fr.md), and the
+[OTA2.6 installation from Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md).
 
 On TTGO, SPIFFS shrinks from 128 to 64 KiB and the core dump area from
 64 to 32 KiB. Large crash dumps may no longer fit. The microSD slot uses
@@ -531,7 +533,7 @@ References: [protocol and integration](proposals/LORA_OTA_BENCH_fr.md),
 ### Tracing HELLO through one relay
 
 Use builds with HELLO tracing on both the relay and the target. This
-feature was added after the OTA2.4 release. Open both USB consoles at
+requires OTA2.6 or later. Open both USB consoles at
 115200 bit/s and wait for startup to finish. Capture the `[RFROUTE]` and
 `[RFOTA] HELLO` lines while running **Check preparation** in Graywolf.
 Find the `offset` of the `rf_tx` event with `op=6` in the transfer log.
