@@ -116,6 +116,8 @@ struct WindowSession {
         if(!store.finish(manifest))return VERIFY;
         state=READY;return OK;
     }
+    // An image rebuilt from a patch and already checked against its SHA-256.
+    void adopt(const WindowManifest& rebuilt) {manifest=rebuilt;written=rebuilt.size;bits=0;state=READY;}
     Status activate() {
         if(state!=READY)return ORDER;
         if(!store.activate(manifest))return STORAGE;

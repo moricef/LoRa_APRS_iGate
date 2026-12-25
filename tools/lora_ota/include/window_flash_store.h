@@ -18,6 +18,9 @@ class WindowFlashStore : public WindowStore {
     static constexpr uint32_t MAGIC=0x574f5431,MAGIC_CODED=0x574f5432;
     WindowManifest current;
     PageInflater inflater;
+    void bindInflater() {inflater.inflate=inflateRom;inflater.write=writeDecoded;inflater.context=const_cast<esp_partition_t*>(partition);}
+    bool coded() const {return current.coding==WindowManifest::DEFLATE_PAGES;}
+public:
     static size_t inflateRom(void*,uint8_t* out,size_t capacity,const uint8_t* in,size_t n) {
         static tinfl_decompressor decompressor;
         tinfl_init(&decompressor);
@@ -31,9 +34,14 @@ class WindowFlashStore : public WindowStore {
         return p && offset%PAGE_BYTES==0 && n && n<=PAGE_BYTES && offset<=p->size && PAGE_BYTES<=p->size-offset &&
             esp_partition_erase_range(p,offset,PAGE_BYTES)==ESP_OK && esp_partition_write(p,offset,data,n)==ESP_OK;
     }
-    void bindInflater() {inflater.inflate=inflateRom;inflater.write=writeDecoded;inflater.context=const_cast<esp_partition_t*>(partition);}
-    bool coded() const {return current.coding==WindowManifest::DEFLATE_PAGES;}
-public:
+    // The inactive slot receives an image rebuilt from a patch: refused while
+    // it holds a transfer, which only an explicit abort may discard.
+    const esp_partition_t* claimForDelta(uint32_t image) {
+        WindowManifest saved;uint32_t committed=0;
+        if(load(saved,committed))return nullptr;
+        current={};partition=esp_ota_get_next_update_partition(nullptr);
+        return partition && partition!=esp_ota_get_running_partition() && image && image<=partition->size?partition:nullptr;
+    }
 #ifdef RFOTA_DIAGNOSTICS
     bool cutArmed=false,cutPaused=false;
     uint32_t cutOffset=0;

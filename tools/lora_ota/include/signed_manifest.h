@@ -28,6 +28,10 @@ constexpr uint32_t SIGNED_MANIFEST_V1=0x534D4601;
 // DELTA_STATUS (44) reply: version 1, then the room for a patch in bytes (0:
 // none on this board or partition table). Older firmware refuses the operation.
 constexpr uint8_t DELTA_STATUS=44,DELTA_VERSION=1;
+// DELTA_APPLY (45), offset = patch size: rebuilds the image in the inactive
+// application slot from a received patch. Repeated, it reports the progress:
+// state (delta_apply.h), then image bytes written. WINDOW_ACTIVATE follows.
+constexpr uint8_t DELTA_APPLY=45;
 constexpr char MANIFEST_DOMAIN[]="LORA-APRS-OTA-MANIFEST-v1";
 constexpr size_t MANIFEST_DOMAIN_BYTES=sizeof MANIFEST_DOMAIN-1;
 constexpr unsigned SIGNING_KEY_SLOTS=2;

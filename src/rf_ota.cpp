@@ -25,6 +25,7 @@
 #include "serve_source.h"
 #include "serve_engine.h"
 #include "serve_reports.h"
+#include "delta_apply.h"
 #include "depot_flash.h"
 #include "monocypher-ed25519.h"
 #include "signed_manifest.h"
@@ -148,7 +149,47 @@ Status verifyWithCurrentKeys(const uint8_t* m) {
     if(!OTA_SIGNING::loadKeyring(keys))return STORAGE;
     return verifyManifest(m,MANIFEST_BYTES,keys);
 }
-void copyRunningImageSha(const esp_partition_t* running,uint8_t* out);
+uint32_t copyRunningImageSha(const esp_partition_t* running,uint8_t* out);
+// A patch kept in a storage slot, applied to the inactive application slot.
+struct EspDeltaTarget : DeltaTarget {
+    const esp_partition_t* running=nullptr;
+    const esp_partition_t* inactive=nullptr;
+    WindowManifest manifest;
+    unsigned slot=0;
+    bool readPatch(uint32_t o,uint8_t* out,size_t n) override {return depotIo.read(slot,o,out,n);}
+    bool readBase(uint32_t o,uint8_t* out,size_t n) override {return esp_partition_read(running,o,out,n)==ESP_OK;}
+    bool writePage(uint32_t o,const uint8_t* d,size_t n) override {
+        return WindowFlashStore::writeDecoded(const_cast<esp_partition_t*>(inactive),o,d,n);
+    }
+    size_t inflate(uint8_t* out,size_t c,const uint8_t* in,size_t n) override {return WindowFlashStore::inflateRom(nullptr,out,c,in,n);}
+    bool verify() override {return pageStorage.finish(manifest);} // SHA-256, then the ESP image checks
+} deltaTarget;
+DeltaApply deltaApply;
+// The signature is checked again with the keys installed now, and the base
+// against the running image, before the inactive slot is touched.
+Status startDelta() {
+    const WindowManifest& m=depotPages.manifest;
+    if(win!=&depotPages || depotPages.state!=READY || m.coding!=WindowManifest::DELTA_PAGES)return ORDER;
+    if(OTA_SIGNING::policy()==OTA_SIGNING::Policy::Unreadable)return STORAGE;
+    uint8_t signedBytes[MANIFEST_BYTES],sha[32]{};
+    if(!loadStoredManifest(storedManifestName(),signedBytes))return REQUIRED;
+    Status s=verifyWithCurrentKeys(signedBytes);
+    if(s!=labota::OK || (s=manifestCovers(signedBytes,m))!=labota::OK)return s;
+    if(m.board!=BOARD)return WRONG_BOARD;
+    deltaTarget.running=esp_ota_get_running_partition();
+    const uint32_t base=copyRunningImageSha(deltaTarget.running,sha);
+    if(!base || memcmp(sha,signedBytes+44,32))return WRONG_BASE;
+    WindowManifest saved;uint32_t committed;
+    if(pageStorage.load(saved,committed))return labota::BUSY;
+    deltaTarget.inactive=pageStorage.claimForDelta(m.imageSize);
+    deltaTarget.manifest=m;deltaTarget.slot=depotStorage.selected();
+    // Kept as the candidate's manifest, as for a complete image.
+    if(!deltaTarget.inactive || !storeManifest("sman",signedBytes) ||
+       !deltaApply.begin(deltaTarget,m.size,base,m.imageSize))return STORAGE;
+    Serial.printf("[RFOTA] Applying patch %lu bytes to %s, image %lu\n",(unsigned long)m.size,
+        deltaTarget.inactive->label,(unsigned long)m.imageSize);
+    return labota::OK;
+}
 // Before WINDOW_START. A new transfer records its manifest (or clears a
 // stale one); a resumed transfer must present the same signed bytes.
 Status signedWindowStart(const uint8_t* d,size_t n) {
@@ -174,13 +215,18 @@ Status signedWindowStart(const uint8_t* d,size_t n) {
     if(n==47) {w.coding=d[42];w.imageSize=get32(d+43);}
     if(win==&pages && get32(sessionManifest+4)!=BOARD)return WRONG_BOARD;
     if((s=manifestCovers(sessionManifest,w))!=labota::OK)return s;
+    bool stale=false;
     if(delta) {
-        uint8_t running[32]{};
+        uint8_t running[32]{},stored[MANIFEST_BYTES];
         copyRunningImageSha(esp_ota_get_running_partition(),running);
         if(memcmp(running,sessionManifest+44,32))return WRONG_BASE;
+        // A patch to another image can no longer be applied: replace it.
+        stale=resume && saved.coding==WindowManifest::DELTA_PAGES && loadStoredManifest(name,stored) &&
+            memcmp(running,stored+44,32);
+        if(stale && !win->store.discard())return STORAGE;
     }
     if(!idle)return labota::OK;
-    if(resume) {
+    if(resume && !stale) {
         uint8_t stored[MANIFEST_BYTES];
         return loadStoredManifest(name,stored) && !memcmp(stored,sessionManifest,MANIFEST_BYTES)?labota::OK:MISMATCH;
     }
@@ -193,7 +239,8 @@ Status signedActivation() {
     if(policy==OTA_SIGNING::Policy::Unreadable)return STORAGE;
     uint8_t m[MANIFEST_BYTES];
     const bool have=loadStoredManifest("sman",m);
-    if(policy==OTA_SIGNING::Policy::Required) {
+    // A patch is only ever accepted with its signature, whatever the policy.
+    if(policy==OTA_SIGNING::Policy::Required || pages.manifest.coding==WindowManifest::DELTA_PAGES) {
         if(!have)return REQUIRED;
         Status s=verifyWithCurrentKeys(m);
         if(s!=labota::OK)return s;
@@ -430,10 +477,12 @@ bool runningManifest(uint8_t sha[32],uint32_t& bytes) {
 
 // USB and web installs can replace the app at the same address as an old
 // radio candidate. Only CONFIRM should rely on that candidate's manifest.
-void copyRunningImageSha(const esp_partition_t* running, uint8_t* out) {
+// Returns the length of the running image, 0 if it could not be read.
+uint32_t copyRunningImageSha(const esp_partition_t* running, uint8_t* out) {
     // The running image changes only on reboot. Cache successful reads in RAM.
     static uint8_t digest[32];
     static bool valid = false;
+    static uint32_t length = 0;
     if (!valid) {
         const esp_partition_pos_t position{running->address, running->size};
         esp_image_metadata_t metadata{};
@@ -443,9 +492,11 @@ void copyRunningImageSha(const esp_partition_t* running, uint8_t* out) {
         valid = esp_image_verify(ESP_IMAGE_VERIFY, &position, &metadata) == ESP_OK &&
                 metadata.image_len > 0 &&
                 hashPartition(running, metadata.image_len, digest);
+        length = metadata.image_len;
     }
     if (valid) memcpy(out, digest, sizeof digest);
     else memset(out, 0, sizeof digest); // Unknown image, retry on the next reply.
+    return valid ? length : 0;
 }
 
 bool radioStateReply(const uint8_t* request,Status result) {
@@ -530,6 +581,11 @@ void reply(const uint8_t* request,Status result) {
         if(REMOTE_AUTH::otaTag(frame,46,digest)) {memcpy(frame+46,digest,16);LoRa_Utils::sendOtaFrame(frame,62);}
         return;
     }
+    if(request[4]==DELTA_APPLY) {
+        frame[41]=deltaApply.state;put32(frame+42,deltaApply.progress());frame[18]=11;uint8_t digest[32];
+        if(REMOTE_AUTH::otaTag(frame,46,digest)) {memcpy(frame+46,digest,16);LoRa_Utils::sendOtaFrame(frame,62);}
+        return;
+    }
     if(request[4]==SERVE_STATUS) {
         sendServeStatus(request+19,get32(request+13),result,false);
         return;
@@ -576,7 +632,7 @@ void reply(const uint8_t* request,Status result) {
 void cancel() {
     reports={};
     session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();server.stop();
-    sessionManifestReady=false;
+    sessionManifestReady=false;deltaApply.stop();
     pages.suspend(); // retain the durable checkpoint for a fresh authenticated session
     depotPages.suspend();win=&pages;
     if(profile.mode!=ProfileLease::NORMAL)LoRa_Utils::setOtaFastProfile(false);
@@ -926,6 +982,19 @@ void tick() {
             if(profile.mode==ProfileLease::FAST)profile.requestReturn(millis());
         }
     }
+    if(deltaApply.state==DeltaApply::RUNNING) {
+        // A local update writes the same slot: leave it alone.
+        if(isUpdatingOTA)deltaApply.stop();
+        // About one page per pass; the radio is served in between.
+        const uint32_t started=millis();
+        while(deltaApply.state==DeltaApply::RUNNING && uint32_t(millis()-started)<30U)
+            if(deltaApply.step()) {
+                const bool done=deltaApply.state==DeltaApply::DONE;
+                Serial.printf("[RFOTA] Patch %s\n",done?"applied, image verified":"failed");
+                if(done) {pages.adopt(deltaTarget.manifest);win=&pages;}
+            }
+        lastPacket=millis();profile.activity(lastPacket);
+    }
     if(armed && (uint32_t(millis()-armedAt)>7200000U || uint32_t(millis()-lastPacket)>60000U)) {
         Serial.println("[RFOTA] Session expired");cancel();
     }
@@ -1111,6 +1180,12 @@ bool handle(const uint8_t* f,size_t n) {
     }
 #endif
     else if(op==SERVE_STATUS || op==DEPOT_STATUS || op==DELTA_STATUS)result=body?FORMAT:labota::OK;
+    else if(op==DELTA_APPLY) {
+        if(body || !offset)result=FORMAT;
+        else if(deltaApply.state!=DeltaApply::IDLE)
+            result=offset!=deltaApply.patchBytes?FORMAT:deltaApply.state==DeltaApply::FAILED?VERIFY:labota::OK;
+        else result=offset!=depotPages.manifest.size?ORDER:startDelta();
+    }
     else if(op==DEPOT_SELECT) {
         // Next manifest goes to a depot slot (0 or 1, +0x80 to discard its
         // resume point) instead of the inactive application slot; 255 returns
@@ -1198,6 +1273,7 @@ bool handle(const uint8_t* f,size_t n) {
     else if(op==ACTIVATE && (result=legacyAllowed())!=labota::OK) {}
     else if(op==ABORT && !body) {
         // The signed manifest of a discarded transfer goes with it.
+        deltaApply.stop();
         result=win->discard();
         if(result==labota::OK && !clearStoredManifest(storedManifestName()))result=STORAGE;
     }
