@@ -41,11 +41,13 @@ namespace REMOTE_CONFIG {
         }
     }
 
+    bool linkConfirmationPending() { return waiting || SPIFFS.exists(kPending); }
+
     bool beforeCommit() {
         if (!linkStaged()) return true;
         // A rollback target already exists (change committed but not yet
         // restarted, or not yet confirmed): keep the last confirmed file.
-        if (waiting || SPIFFS.exists(kPending)) return true;
+        if (linkConfirmationPending()) return true;
         if (!copyFile(kConfig, kPrevious)) {
             Serial.println("Remote radio change: previous configuration not kept, not saved");
             return false;

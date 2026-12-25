@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include "configuration.h"
 #include "remote_auth.h"
+#include "remote_config.h"
 #include "lora_utils.h"
 #include "flash_store.h"
 #include "profile_lease.h"
@@ -260,7 +261,60 @@ size_t fromHex(const char* text,uint8_t* out,size_t capacity) {
     }
     return n/2;
 }
+// The console is a local management interface. Include the callsign in each
+// request so a wrong USB port cannot write another station's settings.
+void localSpreadingFactors(const char* input) {
+    const String expected = Config.callsign + " ";
+    const String request(input);
+    if (!request.startsWith(expected)) {
+        Serial.println("LOCALSF WRONG_STATION");
+        return;
+    }
+#if defined(HAS_SX1276) || defined(HAS_SX1278)
+    constexpr int minSf = 7, maxSf = 12; // LoRa APRS uses an explicit header.
+#elif defined(HAS_LLCC68)
+    constexpr int minSf = 5, maxSf = 11;
+#else
+    constexpr int minSf = 5, maxSf = 12;
+#endif
+    const String value = request.substring(expected.length());
+    if (value != "?") {
+        int rx = 0, tx = 0, consumed = 0;
+        if (sscanf(value.c_str(), "%2d %2d%n", &rx, &tx, &consumed) != 2 ||
+                consumed != int(value.length()) || rx < minSf || rx > maxSf || tx < minSf || tx > maxSf) {
+            Serial.println("LOCALSF INVALID_SF");
+            return;
+        }
+        if (bridgeOn || bridgeWatch || nodeTransferActive() || isUpdatingOTA || rebootAt ||
+                REMOTE_CONFIG::linkStaged() || REMOTE_CONFIG::linkConfirmationPending()) {
+            Serial.println("LOCALSF BUSY");
+            return;
+        }
+        const int oldRx = Config.loramodule.rxSpreadingFactor;
+        const int oldTx = Config.loramodule.txSpreadingFactor;
+        if (rx != oldRx || tx != oldTx) {
+            Config.loramodule.rxSpreadingFactor = rx;
+            Config.loramodule.txSpreadingFactor = tx;
+            if (!Config.writeFile()) {
+                Config.loramodule.rxSpreadingFactor = oldRx;
+                Config.loramodule.txSpreadingFactor = oldTx;
+                Serial.println("LOCALSF SAVE_FAILED");
+                return;
+            }
+            rebootAt = millis() + 400;
+            Serial.println("LOCALSF RESTARTING");
+            return;
+        }
+    }
+    Serial.printf("LOCALSF %s %d %d %d %d\n", Config.callsign.c_str(),
+        int(Config.loramodule.rxSpreadingFactor), int(Config.loramodule.txSpreadingFactor), minSf, maxSf);
+}
+
 bool bridgeCommand(const char* line) {
+    if (!strncmp(line, "LOCALSF ", 8)) {
+        localSpreadingFactors(line + 8);
+        return true;
+    }
     if(!strncmp(line,"OTABRIDGE ",10)) {
         long baud=strtol(line+10,nullptr,10);
         bool ok=baud==115200||baud==230400||baud==460800||baud==921600;

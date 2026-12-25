@@ -629,11 +629,12 @@ namespace LoRa_Utils {
             dwellTimeMs = millis() - rxtContext->completedAt;
         }
 
-        if (Config.loramodule.txFreq != Config.loramodule.rxFreq) {
-            if (!packetIsBeacon || (packetIsBeacon && Config.beacon.beaconFreq == 1)) {
-                changeFreqTx();
-            }
-        }
+        const bool txProfileDiffers = Config.loramodule.txFreq != Config.loramodule.rxFreq ||
+            Config.loramodule.txSpreadingFactor != Config.loramodule.rxSpreadingFactor ||
+            Config.loramodule.txCodingRate4 != Config.loramodule.rxCodingRate4 ||
+            Config.loramodule.txSignalBandwidth != Config.loramodule.rxSignalBandwidth;
+        const bool useTxProfile = txProfileDiffers && (!packetIsBeacon || Config.beacon.beaconFreq == 1);
+        if (useTxProfile) changeFreqTx();
 
         #ifdef INTERNAL_LED_PIN
             if (Config.digi.ecoMode != 1) digitalWrite(INTERNAL_LED_PIN, HIGH);    
@@ -651,7 +652,7 @@ namespace LoRa_Utils {
                 #ifdef INTERNAL_LED_PIN
                     if (Config.digi.ecoMode != 1) digitalWrite(INTERNAL_LED_PIN, LOW);
                 #endif
-                if (Config.loramodule.txFreq != Config.loramodule.rxFreq) changeFreqRx();
+                if (useTxProfile) changeFreqRx();
                 operationDone = false;
                 transmitFlag = false;
                 radio.startReceive();
@@ -749,11 +750,7 @@ namespace LoRa_Utils {
             if (Config.digi.ecoMode != 1) digitalWrite(INTERNAL_LED_PIN, LOW);      
         #endif
 
-        if (Config.loramodule.txFreq != Config.loramodule.rxFreq) {
-            if (!packetIsBeacon || (packetIsBeacon && Config.beacon.beaconFreq == 1)) {
-                changeFreqRx();
-            }
-        }
+        if (useTxProfile) changeFreqRx();
         return true;
     }
 

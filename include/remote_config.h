@@ -44,6 +44,7 @@ namespace REMOTE_CONFIG {
     // previous file comes back and the station restarts.
     constexpr unsigned long kConfirmMinutes = 10;
     void setupRollback();               // at boot, after Config.setup()
+    bool linkConfirmationPending();
     bool beforeCommit();                // false: previous file not kept, do not save
     std::string confirm();              // CFG=CONFIRM
     void loopRollback();
