@@ -140,10 +140,10 @@ namespace TELEMETRY_Utils {
             String baseRFTelemetryPacket = APRSPacketLib::generateMessagePacket(currentCallsign, "APLRG1", Config.beacon.path, currentCallsign, packet);
             aprsTelemetryStore.ingest(baseRFTelemetryPacket.c_str(), "", millis());
             APRS_Telemetry_Persistence::remember(baseRFTelemetryPacket);
-            // Self-originated content has no receive context, so no RXT tuple
-            // is attached by sendNewPacket().
-            LoRa_Utils::sendNewPacket(baseRFTelemetryPacket);
-            delay(3000);
+            // Queued rather than sent here: three packets and their pauses at
+            // SF12 kept the main loop, and the USB console, blocked for 18 s.
+            // Self-originated content has no receive context, so no RXT tuple.
+            STATION_Utils::addToOutputPacketBuffer(baseRFTelemetryPacket, false, false, 3000);
         }
     }
 

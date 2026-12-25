@@ -46,11 +46,14 @@ struct OutputPacketBuffer {
     String                    packet;
     bool                      isBeacon;
     LoRa_Utils::RxtRxContext  rxtContext;
-    OutputPacketBuffer(const String& p, bool b, bool r)
+    uint32_t                  pauseAfterMs;
+    OutputPacketBuffer(const String& p, bool b, bool r, uint32_t pause)
         : packet(p), isBeacon(b), rxtContext(r ? LoRa_Utils::captureRxtRxContext()
-                                               : LoRa_Utils::RxtRxContext{false, 0, 0.0f, 0, 0}) {}
+                                               : LoRa_Utils::RxtRxContext{false, 0, 0.0f, 0, 0}), pauseAfterMs(pause) {}
 };
 std::vector<OutputPacketBuffer> outputPacketBuffer;
+static uint32_t outputPauseStart = 0;
+static uint32_t outputPauseMs    = 0;
 
 PACKET_DEDUP::Cache packetDedupCache;
 static_assert(STATION_Utils::DEDUP_DIGI == PACKET_DEDUP::DIGI,
@@ -342,13 +345,18 @@ namespace STATION_Utils {
     }
 
     void processOutputPacketBuffer() {
-        if (outputPacketBuffer.size() > 0 && !LoRa_Utils::isReceiving()) {
+        if (outputPauseMs != 0 && millis() - outputPauseStart >= outputPauseMs) outputPauseMs = 0;
+        if (outputPacketBuffer.size() > 0 && outputPauseMs == 0 && !LoRa_Utils::isReceiving()) {
             if (outputPacketBuffer[0].isBeacon) packetIsBeacon = true;
             const LoRa_Utils::RxtRxContext* rxtContext = outputPacketBuffer[0].rxtContext.valid
                 ? &outputPacketBuffer[0].rxtContext : nullptr;
             bool done = LoRa_Utils::sendNewPacket(outputPacketBuffer[0].packet, rxtContext, true);
             if (outputPacketBuffer[0].isBeacon) packetIsBeacon = false;
-            if (done) outputPacketBuffer.erase(outputPacketBuffer.begin());
+            if (done) {
+                outputPauseMs       = outputPacketBuffer[0].pauseAfterMs;
+                outputPauseStart    = millis();
+                outputPacketBuffer.erase(outputPacketBuffer.begin());
+            }
         }
         if (shouldSleepLowVoltage) {
             while (outputPacketBuffer.size() > 0) {
@@ -370,11 +378,11 @@ namespace STATION_Utils {
         }
     }
 
-    void addToOutputPacketBuffer(const String& packet, bool flag, bool eligibleForRxt) {
+    void addToOutputPacketBuffer(const String& packet, bool flag, bool eligibleForRxt, uint32_t pauseAfterMs) {
         // Callers use an empty string to mean "no response/no packet". Never
         // let that sentinel reach the LoRa transmitter.
         if (packet.length() == 0) return;
-        outputPacketBuffer.emplace_back(OutputPacketBuffer{packet, flag, eligibleForRxt});
+        outputPacketBuffer.emplace_back(OutputPacketBuffer{packet, flag, eligibleForRxt, pauseAfterMs});
     }
 
 }

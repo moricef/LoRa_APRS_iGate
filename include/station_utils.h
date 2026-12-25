@@ -68,7 +68,9 @@ namespace STATION_Utils {
     // reception behind it, and must stay false -- the single known-safe
     // call site (digi_utils.cpp's genuine digipeat relay) is the only one
     // that should ever pass true explicitly.
-    void addToOutputPacketBuffer(const String& packet, bool flag = false, bool eligibleForRxt = false);
+    // pauseAfterMs keeps the queue silent after this packet, so that relays can
+    // repeat it, while the main loop keeps running.
+    void addToOutputPacketBuffer(const String& packet, bool flag = false, bool eligibleForRxt = false, uint32_t pauseAfterMs = 0);
 
 }
 
