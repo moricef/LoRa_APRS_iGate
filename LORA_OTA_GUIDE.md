@@ -530,6 +530,26 @@ References: [protocol and integration](proposals/LORA_OTA_BENCH_fr.md),
 [hardware results](tests/2026-11-01/OTA_BLOCK_SIZES.md),
 [block-size comparison](proposals/LORA_OTA_BLOCK_BENCH.md).
 
+### Setting the radio from the USB console
+
+From OTA2.6 on, the USB console at 115200 bit/s reads and sets the radio
+profile of the connected board. Graywolf's **Settings → TNC2 → Local radio**
+panel sends these commands. The board's callsign is required:
+
+| Command | Effect |
+|---|---|
+| `LOCALRADIO <callsign> ?` | Answers `LOCALRADIO <callsign> <RX SF> <TX SF> <min SF> <max SF> <RX Hz> <TX Hz> <RX CR> <TX CR>` |
+| `LOCALRADIO <callsign> <RX SF> <TX SF> <RX Hz> <TX Hz> <RX CR> <TX CR>` | Saves the profile and restarts; CR is 5 to 8 for 4/5 to 4/8 |
+| `LOCALSF <callsign> ?` | Answers `LOCALSF <callsign> <RX SF> <TX SF> <min SF> <max SF>` |
+| `LOCALSF <callsign> <RX SF> <TX SF>` | Saves both spreading factors and restarts |
+
+Bandwidth and power do not change. Possible answers: `RESTARTING`,
+`WRONG_STATION`, `INVALID_SF`, `INVALID_PROFILE`, `SAVE_FAILED`, and `BUSY`
+during an OTA operation or while a radio change awaits confirmation.
+Different RX and TX frequencies must be at least 125 kHz apart: otherwise the
+firmware resets the transmit frequency to the receive frequency at startup.
+Graywolf refuses such a spacing; the USB command does not.
+
 ### Tracing HELLO through one relay
 
 Use builds with HELLO tracing on both the relay and the target. This

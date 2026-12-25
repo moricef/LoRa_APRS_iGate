@@ -551,6 +551,26 @@ Références : [protocole et intégration](proposals/LORA_OTA_BENCH_fr.md),
 [résultats matériels](tests/2026-11-01/OTA_BLOCK_SIZES_fr.md),
 [comparaison des blocs](proposals/LORA_OTA_BLOCK_BENCH_fr.md).
 
+### Régler la radio par la console USB
+
+À partir de l’OTA2.6, la console USB à 115200 bit/s lit et règle le profil
+radio de la carte branchée. Le panneau **Settings → TNC2 → Local radio** de
+Graywolf envoie ces commandes. L’indicatif de la carte est obligatoire :
+
+| Commande | Effet |
+|---|---|
+| `LOCALRADIO <indicatif> ?` | Répond `LOCALRADIO <indicatif> <SF RX> <SF TX> <SF min> <SF max> <Hz RX> <Hz TX> <CR RX> <CR TX>` |
+| `LOCALRADIO <indicatif> <SF RX> <SF TX> <Hz RX> <Hz TX> <CR RX> <CR TX>` | Enregistre le profil et redémarre ; CR de 5 à 8 pour 4/5 à 4/8 |
+| `LOCALSF <indicatif> ?` | Répond `LOCALSF <indicatif> <SF RX> <SF TX> <SF min> <SF max>` |
+| `LOCALSF <indicatif> <SF RX> <SF TX>` | Enregistre les deux SF et redémarre |
+
+La bande passante et la puissance ne changent pas. Réponses possibles :
+`RESTARTING`, `WRONG_STATION`, `INVALID_SF`, `INVALID_PROFILE`, `SAVE_FAILED`,
+et `BUSY` pendant une opération OTA ou tant qu’un changement radio attend sa
+confirmation. Des fréquences RX et TX différentes doivent être écartées d’au
+moins 125 kHz : sinon, le firmware remet au démarrage la fréquence d’émission
+sur celle de réception. Graywolf refuse un tel écart ; la commande USB non.
+
 ### Suivre un HELLO via un relais
 
 Utiliser sur le relais et la cible un build avec les traces HELLO

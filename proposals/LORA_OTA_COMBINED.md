@@ -1,6 +1,6 @@
 ---
 title: "Firmware updates over LoRa — a combined approach"
-subtitle: "Proposal of 7 November 2026, status updated 25 December 2026 (delta updates tested on the bench)"
+subtitle: "Proposal of 7 November 2026, status updated 25 December 2026 (OTA2.6 published, with delta updates)"
 lang: en
 geometry: margin=2cm
 ---
@@ -12,10 +12,12 @@ geometry: margin=2cm
 Page transfer through a relay and operator-led updates between direct
 neighbours are available. An 8 MB station can also store and serve an image
 for another board model. Progress reports on the normal profile and the
-operator-signed manifest are in the 15 December pre-releases. Since
-23 December, development builds also change the WebUI settings and the
-operator signing keys over LoRa. Since 25 December they also install a signed
-patch created and sent by Graywolf. Bench tests, reported in French: a
+operator-signed manifest are in the 15 December pre-releases. The
+[24 December pre-release](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.4-20261224)
+also changes the WebUI settings and the operator signing keys over LoRa. The
+[25 December pre-release](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.6-20261225),
+OTA2.6, also installs a signed patch created and sent by Graywolf. Tests,
+reported in French: a
 [Heltec V3.2 directly](../tests/2026-12-25/DELTA_APPLICATION_fr.md) and a
 [TTGO with table P2 through a relay](../tests/2026-12-25/DELTA_RELAIS_fr.md).
 Automatic campaigns remain planned.
@@ -24,7 +26,7 @@ P2 stays experimental. The current radio update mechanism cannot change the
 partition table, so sites will keep their installed layout until the next
 local reflash.
 
-## Implemented by 24 December 2026
+## Implemented by 25 December 2026
 
 - **Served updates.** Graywolf's **Served by** option lets the operator select
   a station to serve its running image to a direct neighbour of the same
@@ -43,7 +45,7 @@ local reflash.
   whichever station supplies the bytes, and checks the key again at resume,
   activation and reactivation. Validated on the bench on 14 December 2026,
   including a served update from a depot.
-- **Settings and keys over LoRa.** Development builds from 23 December accept
+- **Settings and keys over LoRa.** Firmware OTA2.4 and later accept
   signed `CFG=` commands for 80 WebUI settings, and `KEY=` commands that
   install, replace or remove an operator signing key and set the signature
   policy, so that a remote site needs no visit. These commands are accepted
@@ -57,14 +59,18 @@ local reflash.
   application slots and the Heltec V3.2 relayed for it; the QRP Labs table was
   only compiled. See the
   [bench results](../tests/2026-12-24/PARTITIONS_P2_fr.md) (in French).
-- **Delta base check.** Graywolf's preparation check accepts an
-  operator-signed delta manifest and compares its base SHA-256 with the
+- **Delta updates.** Graywolf creates and signs a patch, and the station
+  rebuilds the complete image in its inactive slot. It checks the signature
+  and its running image first, and activates the result only if its SHA-256 is
+  the signed one. OTA2.6 was installed this way from Graywolf's window on a
+  Heltec V3.2 directly and on a TTGO with table P2 through a relay. See the
+  [results](../tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md) (in French). 8 MB
+  boards need no P2 table; a TTGO does.
+- **Delta base check.** Graywolf compares the signed base SHA-256 with the
   running image reported by the authenticated `HELLO`. On the bench, through
   a relay, a different base was refused and the matching base was verified.
   See the [bench results](../tests/2026-12-24/BASE_DIFFERENTIEL_fr.md)
-  (in French). This code is in Graywolf's `feature/dec406` branch, the working
-  branch. Its window takes an existing manifest; only the bench tool
-  `tools/lora_ota/delta_base_bench` creates one.
+  (in French).
 - **Additional command features.** Signed restart is available. The
   [Graywolf pre-release](https://github.com/moricef/graywolf/releases/tag/rxt-af58bd56)
   persists command counters per key and can resynchronise with stations
@@ -234,7 +240,7 @@ component (`esp_delta_ota`); it has not been checked with our Arduino core.
 
 ### Identifying the delta base
 
-In the development build, the existing `HELLO` and `GET_STATUS` replies
+The existing `HELLO` and `GET_STATUS` replies
 report the SHA-256 of the running application file after local or radio
 installation. An all-zero digest means the image is unknown. A host
 simulation checked both slots for all three builds with Graywolf's decoder.
