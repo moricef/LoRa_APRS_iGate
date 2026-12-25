@@ -1,6 +1,6 @@
 ---
 title: "Mises à jour du firmware par LoRa : une approche combinée"
-subtitle: "Proposition du 7 novembre 2026, état au 25 décembre 2026 (mise à jour différentielle essayée sur le banc)"
+subtitle: "Proposition du 7 novembre 2026, état au 25 décembre 2026 (OTA2.6 publiée, avec mise à jour différentielle)"
 lang: fr-FR
 geometry: margin=2cm
 ---
@@ -13,11 +13,13 @@ Le transfert par pages à travers un relais et les mises à jour entre voisins
 directs, pilotées par l’opérateur, sont disponibles. Une station de 8 Mo peut
 aussi stocker et servir une image destinée à un autre modèle de carte. Les
 rapports d’avancement sur le profil normal et le manifeste signé par
-l’opérateur sont dans les pré-versions du 15 décembre. Depuis le 23 décembre,
-les versions de développement modifient aussi par LoRa les réglages de la
-WebUI et les clés de signature de l’opérateur. Depuis le 25 décembre, elles
-installent aussi un correctif signé, créé et envoyé par Graywolf : essais sur
-banc avec une [Heltec V3.2 en direct](../tests/2026-12-25/DELTA_APPLICATION_fr.md)
+l’opérateur sont dans les pré-versions du 15 décembre. La
+[pré-version du 24 décembre](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.4-20261224)
+modifie aussi par LoRa les réglages de la WebUI et les clés de signature de
+l’opérateur. La
+[pré-version du 25 décembre](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.6-20261225),
+OTA2.6, installe aussi un correctif signé, créé et envoyé par Graywolf :
+essais avec une [Heltec V3.2 en direct](../tests/2026-12-25/DELTA_APPLICATION_fr.md)
 et une [TTGO en table P2 par un relais](../tests/2026-12-25/DELTA_RELAIS_fr.md).
 Les campagnes automatiques restent à l’état de projet.
 
@@ -25,7 +27,7 @@ P2 reste expérimentale. Le mécanisme actuel de mise à jour par radio ne peut
 pas modifier la table de partitions : les sites conservent donc leur table
 installée jusqu’au prochain flash sur place.
 
-## Réalisé au 24 décembre 2026
+## Réalisé au 25 décembre 2026
 
 - **Mises à jour servies par une station.** L’option **Served by** de Graywolf
   permet à l’opérateur de choisir une station qui sert l’image qu’elle exécute
@@ -46,8 +48,7 @@ installée jusqu’au prochain flash sur place.
   quelle que soit la station qui fournit les octets, et contrôle de nouveau la
   clé à la reprise, à l’activation et à la réactivation. Validé sur le banc le
   14 décembre 2026, y compris pour une mise à jour servie depuis un dépôt.
-- **Réglages et clés par LoRa.** Les versions de développement à partir du
-  23 décembre acceptent des commandes signées `CFG=` pour 80 réglages de la
+- **Réglages et clés par LoRa.** Le firmware accepte depuis l’OTA2.4 des commandes signées `CFG=` pour 80 réglages de la
   WebUI, et des commandes `KEY=` qui installent, remplacent ou retirent une clé
   de signature de l’opérateur et fixent la politique de signature, pour éviter
   un déplacement sur un site distant. Ces commandes ne sont acceptées que par
@@ -61,15 +62,19 @@ installée jusqu’au prochain flash sur place.
   table. La TTGO a démarré depuis ses deux emplacements d’application, avec la
   Heltec V3.2 comme relais ; la table de la QRP Labs a seulement été compilée.
   Voir le [compte rendu](../tests/2026-12-24/PARTITIONS_P2_fr.md).
-- **Vérification de la base du différentiel.** Le contrôle de préparation de
-  Graywolf accepte un manifeste de différentiel signé par l’opérateur et
-  compare le SHA-256 de sa base à celui de l’image en cours, renvoyé par le
-  `HELLO` authentifié. Sur le banc, à travers un relais, une base différente a
-  été refusée et la base identique a été vérifiée. Voir le
-  [compte rendu](../tests/2026-12-24/BASE_DIFFERENTIEL_fr.md). Ce code est dans
-  la branche `feature/dec406` de Graywolf, la branche de travail. Sa fenêtre
-  accepte un manifeste existant ; seul l’outil de banc
-  `tools/lora_ota/delta_base_bench` en crée un.
+- **Mises à jour différentielles.** Graywolf crée et signe un correctif, et la
+  station reconstruit l’image complète dans son emplacement inactif. Elle
+  vérifie d’abord la signature et l’image qu’elle exécute, et n’active le
+  résultat que si son SHA-256 est celui du manifeste signé. L’OTA2.6 a été
+  installée ainsi depuis la fenêtre de Graywolf, sur une Heltec V3.2 en direct
+  et sur une TTGO en table P2 à travers un relais. Voir le
+  [compte rendu](../tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md). Les cartes de
+  8 Mo n’ont pas besoin de la table P2, la TTGO si.
+- **Vérification de la base du différentiel.** Graywolf compare le SHA-256 de
+  la base signée à celui de l’image en cours, renvoyé par le `HELLO`
+  authentifié. Sur le banc, à travers un relais, une base différente a été
+  refusée et la base identique a été vérifiée. Voir le
+  [compte rendu](../tests/2026-12-24/BASE_DIFFERENTIEL_fr.md).
 - **Autres commandes.** Le redémarrage signé est disponible. La
   [pré-version de Graywolf](https://github.com/moricef/graywolf/releases/tag/rxt-af58bd56)
   conserve les compteurs de commande par clé et peut se resynchroniser avec les
@@ -252,8 +257,7 @@ vérifié avec notre cœur Arduino.
 
 ### Identifier la base du différentiel
 
-Dans la version de développement, les réponses `HELLO` et `GET_STATUS`
-existantes donnent le SHA-256 du fichier de l’application en cours, après une
+Les réponses `HELLO` et `GET_STATUS` existantes donnent le SHA-256 du fichier de l’application en cours, après une
 installation locale ou par radio. Une empreinte entièrement nulle signifie que
 l’image est inconnue. Une simulation sur ordinateur a contrôlé les deux
 emplacements pour les trois builds avec le décodeur de Graywolf.
