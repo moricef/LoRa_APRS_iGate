@@ -98,6 +98,7 @@ spécification actuelle.
 | 25 décembre 2026 | [Fréquence et taux de codage via Graywolf](tests/2026-12-25/LOCAL_RADIO_PROFILE_fr.md) · Confirmation LoRa entre deux profils RX/TX distincts |
 | 25 décembre 2026 | [Réception d’un correctif signé](tests/2026-12-25/DELTA_RECEPTION_fr.md) · Mauvaise base refusée, interruption et reprise sur Heltec en liaison directe |
 | 25 décembre 2026 | [Installation d’un correctif signé](tests/2026-12-25/DELTA_APPLICATION_fr.md) · Correctif modifié refusé, redémarrage pendant la reconstruction, retour arrière et confirmation sur Heltec |
+| 25 décembre 2026 | [Correctif installé à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md) · TTGO en table P2, redémarrage du relais puis de la station, retour arrière et confirmation |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans
