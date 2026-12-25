@@ -263,11 +263,13 @@ size_t fromHex(const char* text,uint8_t* out,size_t capacity) {
 }
 // The console is a local management interface. Include the callsign in each
 // request so a wrong USB port cannot write another station's settings.
-void localSpreadingFactors(const char* input) {
+void localRadioSettings(const char* input, bool extended) {
+    const char* op = extended ? "LOCALRADIO" : "LOCALSF";
+    const auto reply = [op](const char* status) { Serial.printf("%s %s\n", op, status); };
     const String expected = Config.callsign + " ";
     const String request(input);
     if (!request.startsWith(expected)) {
-        Serial.println("LOCALSF WRONG_STATION");
+        reply("WRONG_STATION");
         return;
     }
 #if defined(HAS_SX1276) || defined(HAS_SX1278)
@@ -278,41 +280,74 @@ void localSpreadingFactors(const char* input) {
     constexpr int minSf = 5, maxSf = 12;
 #endif
     const String value = request.substring(expected.length());
+    if (rebootAt) {
+        reply("RESTARTING");
+        return;
+    }
     if (value != "?") {
-        int rx = 0, tx = 0, consumed = 0;
-        if (sscanf(value.c_str(), "%2d %2d%n", &rx, &tx, &consumed) != 2 ||
-                consumed != int(value.length()) || rx < minSf || rx > maxSf || tx < minSf || tx > maxSf) {
-            Serial.println("LOCALSF INVALID_SF");
+        const auto old = Config.loramodule;
+        long long rxFreq = old.rxFreq, txFreq = old.txFreq;
+        int rx = 0, tx = 0, rxCr = old.rxCodingRate4, txCr = old.txCodingRate4, consumed = 0;
+        const int parsed = extended
+            ? sscanf(value.c_str(), "%2d %2d %10lld %10lld %1d %1d%n",
+                &rx, &tx, &rxFreq, &txFreq, &rxCr, &txCr, &consumed)
+            : sscanf(value.c_str(), "%2d %2d%n", &rx, &tx, &consumed);
+        if (parsed != (extended ? 6 : 2) || consumed != int(value.length()) ||
+                rx < minSf || rx > maxSf || tx < minSf || tx > maxSf) {
+            reply(extended ? "INVALID_PROFILE" : "INVALID_SF");
             return;
         }
-        if (bridgeOn || bridgeWatch || nodeTransferActive() || isUpdatingOTA || rebootAt ||
+        if (extended && (rxFreq < 137000000 || rxFreq > 1020000000 ||
+                txFreq < 137000000 || txFreq > 1020000000 ||
+                rxCr < 5 || rxCr > 8 || txCr < 5 || txCr > 8 ||
+                !LoRa_Utils::otaProfileSupported({uint32_t(rxFreq), uint32_t(old.rxSignalBandwidth), uint8_t(rx), uint8_t(rxCr), 2}) ||
+                !LoRa_Utils::otaProfileSupported({uint32_t(txFreq), uint32_t(old.txSignalBandwidth), uint8_t(tx), uint8_t(txCr), 2}))) {
+            reply("INVALID_PROFILE");
+            return;
+        }
+        if (bridgeOn || bridgeWatch || nodeTransferActive() || isUpdatingOTA ||
                 REMOTE_CONFIG::linkStaged() || REMOTE_CONFIG::linkConfirmationPending()) {
-            Serial.println("LOCALSF BUSY");
+            reply("BUSY");
             return;
         }
-        const int oldRx = Config.loramodule.rxSpreadingFactor;
-        const int oldTx = Config.loramodule.txSpreadingFactor;
-        if (rx != oldRx || tx != oldTx) {
-            Config.loramodule.rxSpreadingFactor = rx;
-            Config.loramodule.txSpreadingFactor = tx;
+        if (rx != old.rxSpreadingFactor || tx != old.txSpreadingFactor ||
+                rxFreq != old.rxFreq || txFreq != old.txFreq ||
+                rxCr != old.rxCodingRate4 || txCr != old.txCodingRate4) {
+            auto& radio = Config.loramodule;
+            radio.rxSpreadingFactor = rx;
+            radio.txSpreadingFactor = tx;
+            radio.rxFreq = long(rxFreq);
+            radio.txFreq = long(txFreq);
+            radio.rxCodingRate4 = rxCr;
+            radio.txCodingRate4 = txCr;
             if (!Config.writeFile()) {
-                Config.loramodule.rxSpreadingFactor = oldRx;
-                Config.loramodule.txSpreadingFactor = oldTx;
-                Serial.println("LOCALSF SAVE_FAILED");
+                radio = old;
+                reply("SAVE_FAILED");
                 return;
             }
             rebootAt = millis() + 400;
-            Serial.println("LOCALSF RESTARTING");
+            reply("RESTARTING");
             return;
         }
     }
-    Serial.printf("LOCALSF %s %d %d %d %d\n", Config.callsign.c_str(),
-        int(Config.loramodule.rxSpreadingFactor), int(Config.loramodule.txSpreadingFactor), minSf, maxSf);
+    const auto& radio = Config.loramodule;
+    if (extended) {
+        Serial.printf("%s %s %d %d %d %d %ld %ld %d %d\n", op, Config.callsign.c_str(),
+            radio.rxSpreadingFactor, radio.txSpreadingFactor, minSf, maxSf,
+            radio.rxFreq, radio.txFreq, radio.rxCodingRate4, radio.txCodingRate4);
+    } else {
+        Serial.printf("%s %s %d %d %d %d\n", op, Config.callsign.c_str(),
+            radio.rxSpreadingFactor, radio.txSpreadingFactor, minSf, maxSf);
+    }
 }
 
 bool bridgeCommand(const char* line) {
+    if (!strncmp(line, "LOCALRADIO ", 11)) {
+        localRadioSettings(line + 11, true);
+        return true;
+    }
     if (!strncmp(line, "LOCALSF ", 8)) {
-        localSpreadingFactors(line + 8);
+        localRadioSettings(line + 8, false);
         return true;
     }
     if(!strncmp(line,"OTABRIDGE ",10)) {
