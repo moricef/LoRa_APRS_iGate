@@ -64,7 +64,8 @@ int main(int argc,char** argv) {
     assert(altered(167,1)==SIGNATURE);
     assert(altered(1,1)==KEY);          // key id 6, not installed
     assert(altered(0,3)==UNSUPPORTED);  // format 2
-    assert(altered(2,1)==UNSUPPORTED);  // delta package refused in v1
+    assert(altered(2,1)==FORMAT);       // delta package without a base
+    assert(altered(2,2)==FORMAT);       // unknown package type
     assert(altered(3,1)==FORMAT);       // flags
     assert(altered(44,1)==FORMAT);      // base hash on a complete image
     assert(altered(103,'X')==FORMAT);   // byte after the version NUL
@@ -88,6 +89,14 @@ int main(int argc,char** argv) {
     w.imageSize=1806145;assert(manifestCovers(m.data(),w)==MISMATCH);
     w.imageSize=1806144;w.sha[31]^=1;assert(manifestCovers(m.data(),w)==MISMATCH);
     w.sha[31]^=1;w.board=0x51524C50;assert(manifestCovers(m.data(),w)==WRONG_BOARD);
+
+    // A delta manifest covers a patch only, a complete one never covers a patch.
+    w.board=0x484C5633;assert(manifestCovers(m.data(),w)==OK);
+    auto d=m;d[2]=PACKAGE_DELTA;d[60]=1;
+    assert(manifestFields(d.data(),d.size())==OK && verifyManifest(d.data(),d.size(),keys)==SIGNATURE);
+    assert(manifestCovers(d.data(),w)==MISMATCH);
+    w.coding=WindowManifest::DELTA_PAGES;
+    assert(manifestCovers(d.data(),w)==OK && manifestCovers(m.data(),w)==MISMATCH);
 
     uint8_t sha[32];for(int i=0;i<32;++i)sha[i]=uint8_t(i);
     assert(manifestNames(m.data(),0x484C5633,1806144,sha)==OK);

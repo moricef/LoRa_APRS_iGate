@@ -3,7 +3,7 @@
 //
 //   0   1  format version (1)
 //   1   1  key id
-//   2   1  package type: 0 complete image, 1 delta (reserved, refused in v1)
+//   2   1  package type: 0 complete image, 1 delta (patch to the base image)
 //   3   1  flags (0)
 //   4   4  board id (TGG2, HLV3, QRLP)
 //   8   4  size of the final decoded image
@@ -25,6 +25,9 @@ constexpr uint8_t MANIFEST_FORMAT=1,PACKAGE_COMPLETE=0,PACKAGE_DELTA=1;
 // Capability probe in GET_STATUS, like SERVE_REPORTS_V1. Old firmware echoes
 // the offset but never reports this value as its written byte count.
 constexpr uint32_t SIGNED_MANIFEST_V1=0x534D4601;
+// DELTA_STATUS (44) reply: version 1, then the room for a patch in bytes (0:
+// none on this board or partition table). Older firmware refuses the operation.
+constexpr uint8_t DELTA_STATUS=44,DELTA_VERSION=1;
 constexpr char MANIFEST_DOMAIN[]="LORA-APRS-OTA-MANIFEST-v1";
 constexpr size_t MANIFEST_DOMAIN_BYTES=sizeof MANIFEST_DOMAIN-1;
 constexpr unsigned SIGNING_KEY_SLOTS=2;
@@ -56,10 +59,11 @@ inline bool manifestVersionValid(const uint8_t* v) {
 inline Status manifestFields(const uint8_t* m,size_t n) {
     if(n!=MANIFEST_BYTES)return FORMAT;
     if(m[0]!=MANIFEST_FORMAT)return UNSUPPORTED;
-    if(m[2]==PACKAGE_DELTA)return UNSUPPORTED; // reserved until the delta path is secured
-    if(m[2]!=PACKAGE_COMPLETE || m[3])return FORMAT;
+    if(m[2]>PACKAGE_DELTA || m[3])return FORMAT;
     if(!knownBoard(get32(m+4)) || !get32(m+8))return FORMAT;
-    for(int i=0;i<32;++i)if(m[44+i])return FORMAT; // a complete image has no base
+    uint8_t base=0;
+    for(int i=0;i<32;++i)base|=m[44+i];
+    if((m[2]==PACKAGE_DELTA)!=(base!=0))return FORMAT; // only a delta has a base, and it must
     return manifestVersionValid(m+80)?OK:FORMAT;
 }
 
@@ -76,9 +80,11 @@ inline Status verifyManifest(const uint8_t* m,size_t n,const Keyring& keys) {
     return crypto_ed25519_check(m+MANIFEST_SIGNED,key->publicKey,message,sizeof message)==0?OK:SIGNATURE;
 }
 
-// A transfer is covered by a manifest when its decoded image is the signed one.
+// A transfer is covered by a manifest when its decoded image is the signed one
+// and it is of the signed kind: a complete image or a patch.
 inline Status manifestCovers(const uint8_t* m,const WindowManifest& w) {
     if(get32(m+4)!=w.board)return WRONG_BOARD;
+    if((m[2]==PACKAGE_DELTA)!=(w.coding==WindowManifest::DELTA_PAGES))return MISMATCH;
     return get32(m+8)==w.decodedSize() && !memcmp(m+12,w.sha,32)?OK:MISMATCH;
 }
 

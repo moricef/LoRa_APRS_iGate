@@ -15,9 +15,10 @@ enum Op : uint8_t { START=1, DATA=2, FINISH=3, ACTIVATE=4, ABORT=5, ACK=128 };
 // 6 to 11 come from the operator-signed manifest (signed_manifest.h):
 // bad signature, unknown or removed key, signature required but absent,
 // transfer not matching the signed manifest, unsupported manifest content
-// (format version or delta package), image built for another board.
+// (format version or delta package), image built for another board. 12: the
+// running image is not the base signed for this delta.
 enum Status : uint8_t { OK=0, FORMAT=1, ORDER=2, STORAGE=3, VERIFY=4, BUSY=5,
-                        SIGNATURE=6, KEY=7, REQUIRED=8, MISMATCH=9, UNSUPPORTED=10, WRONG_BOARD=11 };
+                        SIGNATURE=6, KEY=7, REQUIRED=8, MISMATCH=9, UNSUPPORTED=10, WRONG_BOARD=11, WRONG_BASE=12 };
 enum State { IDLE, RECEIVING, READY, ACTIVATING };
 inline uint32_t get32(const uint8_t* p) {
     return uint32_t(p[0])<<24 | uint32_t(p[1])<<16 | uint32_t(p[2])<<8 | p[3];

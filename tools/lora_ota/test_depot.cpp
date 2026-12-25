@@ -14,6 +14,9 @@ static void digest(const uint8_t* p,uint32_t n,uint8_t out[32]) {
 struct MemoryDepot : DepotIo {
     uint32_t limit=DEPOT_SLOT_BYTES;
     uint32_t slotBytes() const override {return limit;}
+    uint32_t patchRoom=0;
+    uint32_t patchBytes(unsigned s) const override {return limit?limit:s==0?patchRoom:0;}
+    uint32_t applicationBytes() const override {return 0x1d0000;}
     std::vector<uint8_t> flash[DEPOT_SLOTS];
     std::vector<uint8_t> checkpoints[DEPOT_SLOTS];
     std::vector<uint8_t> index;
@@ -115,6 +118,41 @@ int main() {
     smaller.limit=0;
     assert(!p2.page(0,&byte,1));
 
-    puts("depot: board acceptance, store, index, resume, rewrite, SHA refusal and limits passed");
+    // Patches: this board only, never indexed, resumed from their own checkpoint.
+    auto patchManifest=[&](const std::vector<uint8_t>& patch,uint32_t result) {
+        std::vector<uint8_t> p(47);manifest(p.data(),patch,BOARD);
+        memset(p.data()+4,0x77,32);p[41]=128;p[42]=WindowManifest::DELTA_PAGES;put32(p.data()+43,result);return p;
+    };
+    std::vector<uint8_t> patch;
+    for(unsigned i=0;i<9;++i) {const uint16_t n=uint16_t(900+i*37);patch.push_back(n>>8);patch.push_back(uint8_t(n));patch.insert(patch.end(),n,uint8_t(i));}
+    MemoryDepot area;WindowDepotStore patches(area);
+    {WindowSession full(patches,true);manifest(m,image,QRP);assert(full.start(m,40)==OK);send(full,image);assert(full.finish()==OK);}
+    assert(area.loadIndex(index) && index.slots[0].complete);
+    auto pm=patchManifest(patch,1800000);
+    {WindowSession busy(patches,true);assert(busy.start(pm.data(),47)==BUSY);} // explicit discard required
+    assert(patches.discard());
+    WindowSession half(patches,true);assert(half.start(pm.data(),47)==OK && half.manifest.decodedSize()==1800000);
+    assert(area.loadIndex(index) && !index.slots[0].complete);
+    for(uint32_t o=0;o<PAGE_BYTES;o+=WINDOW_CHUNK)assert(half.data(o,patch.data()+o,WINDOW_CHUNK)==OK);
+    WindowSession rest(patches,true);assert(rest.start(pm.data(),47)==OK && rest.written==PAGE_BYTES);
+    send(rest,patch,PAGE_BYTES);assert(rest.finish()==OK && rest.activate()==STORAGE);
+    assert(area.loadIndex(index) && !index.slots[0].complete);
+    WindowSession whole(patches,true);assert(whole.start(pm.data(),47)==OK && whole.written==patch.size() && whole.finish()==OK);
+    {auto o=pm;put32(o.data()+36,BOARD==QRP?HELTEC:QRP);WindowSession x(patches,true);assert(x.start(o.data(),47)==FORMAT);}
+    {auto o=pm;put32(o.data()+43,0x1d0001);WindowSession x(patches,true);assert(x.start(o.data(),47)==FORMAT);}
+    {auto o=pm;put32(o.data()+43,0);WindowSession x(patches,true);assert(x.start(o.data(),47)==FORMAT);}
+    {WindowSession x(none);assert(x.start(pm.data(),47)==FORMAT);} // never into the application slot
+    // A container cut inside a record is refused at the end.
+    {MemoryDepot b2;WindowDepotStore bs(b2);WindowSession x(bs,true);auto shorter=patch;shorter.pop_back();
+     auto sm=patchManifest(shorter,1800000);assert(x.start(sm.data(),47)==OK);send(x,shorter);assert(x.finish()==VERIFY);}
+    // 4 MB board: slot 0 is the patch partition, without any image depot.
+    {MemoryDepot p2small;p2small.limit=0;p2small.patchRoom=0x38000;WindowDepotStore bs(p2small);
+     WindowSession x(bs,true);assert(x.start(pm.data(),47)==OK);send(x,patch);assert(x.finish()==OK);
+     WindowSession y(bs,true);manifest(m,image,BOARD);assert(y.start(m,40)==FORMAT);
+     auto o=pm;put32(o.data(),0x38001);assert(y.start(o.data(),47)==FORMAT);
+     assert(!bs.page(0x38000,patch.data(),1) && bs.page(0x37000,patch.data(),1));
+     assert(bs.select(1));WindowSession z(bs,true);assert(z.start(pm.data(),47)==FORMAT);}
+
+    puts("depot: patches, board acceptance, store, index, resume, rewrite, SHA refusal and limits passed");
     return 0;
 }

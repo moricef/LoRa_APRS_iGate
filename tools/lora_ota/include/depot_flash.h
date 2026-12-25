@@ -9,12 +9,18 @@
 namespace labota {
 class EspDepot : public DepotIo {
     const esp_partition_t* parts[DEPOT_SLOTS]{};
+    const esp_partition_t* patch=nullptr; // 4 MB boards: delta0 of table P2
+    uint32_t application=0;
+    // Storage of a slot: the depot, or the patch partition as slot 0.
+    const esp_partition_t* area(unsigned slot) const {return available?partition(slot):slot==0?patch:nullptr;}
     static void key(char out[4],const char* prefix,unsigned slot) {out[0]=prefix[0];out[1]=prefix[1];out[2]=char('0'+slot);out[3]=0;}
 public:
     bool available=false;
     uint32_t slotBytes() const override {return available?parts[0]->size:0;}
+    uint32_t patchBytes(unsigned slot) const override {auto p=area(slot);return p?p->size:0;}
+    uint32_t applicationBytes() const override {return application;}
     bool begin() {
-        available=false;
+        available=false;patch=nullptr;application=0;
         uint32_t header=0,physical=0;
         if(esp_flash_get_size(esp_flash_default_chip,&header)!=ESP_OK ||
            esp_flash_get_physical_size(esp_flash_default_chip,&physical)!=ESP_OK)return false;
@@ -51,16 +57,17 @@ public:
                 if(esp_partition_register_external(esp_flash_default_chip,DEPOT_BASE+i*DEPOT_SLOT_BYTES,DEPOT_SLOT_BYTES,
                        labels[i],ESP_PARTITION_TYPE_DATA,esp_partition_subtype_t(0x40),&parts[i])!=ESP_OK)return false;
         }
-        available=!small;
+        available=!small;application=size;
+        if(small)patch=first; // null with the legacy table
         Serial.printf("[RFOTA] Layout=%s app=%lu delta=%lu depot=2x%lu\n",declared?"P2":"legacy",
             (unsigned long)size,(unsigned long)((first?first->size:0)+(second?second->size:0)),(unsigned long)slotBytes());
         return true;
     }
     const esp_partition_t* partition(unsigned slot) const {return available && slot<DEPOT_SLOTS?parts[slot]:nullptr;}
-    bool erase(unsigned s,uint32_t o,size_t n) override {auto p=partition(s);return p && esp_partition_erase_range(p,o,n)==ESP_OK;}
-    bool write(unsigned s,uint32_t o,const uint8_t* d,size_t n) override {auto p=partition(s);return p && esp_partition_write(p,o,d,n)==ESP_OK;}
-    bool read(unsigned s,uint32_t o,uint8_t* out,size_t n) override {auto p=partition(s);return p && esp_partition_read(p,o,out,n)==ESP_OK;}
-    bool hash(unsigned s,uint32_t size,uint8_t sha[32]) override {auto p=partition(s);return p && hashPartition(p,size,sha);}
+    bool erase(unsigned s,uint32_t o,size_t n) override {auto p=area(s);return p && esp_partition_erase_range(p,o,n)==ESP_OK;}
+    bool write(unsigned s,uint32_t o,const uint8_t* d,size_t n) override {auto p=area(s);return p && esp_partition_write(p,o,d,n)==ESP_OK;}
+    bool read(unsigned s,uint32_t o,uint8_t* out,size_t n) override {auto p=area(s);return p && esp_partition_read(p,o,out,n)==ESP_OK;}
+    bool hash(unsigned s,uint32_t size,uint8_t sha[32]) override {auto p=area(s);return p && hashPartition(p,size,sha);}
     bool loadCheckpoint(unsigned s,uint8_t* r,size_t n) override {
         char k[4];key(k,"cp",s);Preferences p;if(!p.begin("ota-depot",true))return false;
         bool ok=p.getBytesLength(k)==n && p.getBytes(k,r,n)==n;p.end();return ok;

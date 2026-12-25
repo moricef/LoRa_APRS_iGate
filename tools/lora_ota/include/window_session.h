@@ -9,8 +9,10 @@ constexpr uint8_t WINDOW_START=15, WINDOW_DATA=16, WINDOW_QUERY=17,
                   WINDOW_FINISH=18, WINDOW_ACTIVATE=19;
 // size is the transported stream. With coding 1 it is the compressed
 // container of page_inflater.h, and imageSize/sha describe the decoded image.
+// With coding 2 it is a patch to the running image (delta_decoder.h), kept
+// whole in a depot slot or patch partition; imageSize/sha describe the result.
 struct WindowManifest {
-    static constexpr uint8_t PLAIN=0,DEFLATE_PAGES=1;
+    static constexpr uint8_t PLAIN=0,DEFLATE_PAGES=1,DELTA_PAGES=2;
     uint32_t size=0;
     uint8_t sha[32]{};
     uint8_t coding=PLAIN;
@@ -29,6 +31,8 @@ inline bool knownBoard(uint32_t board) {
 struct WindowStore {
     virtual ~WindowStore()=default;
     virtual uint32_t capacity() const=0;
+    // Room for a patch of this size, and for the image it rebuilds.
+    virtual bool acceptsDelta(uint32_t /*patch*/,uint32_t /*image*/) const {return false;}
     virtual bool load(WindowManifest&,uint32_t& committed)=0;
     // A checkpoint is durable and atomic. It follows the complete page write.
     virtual bool checkpoint(const WindowManifest&,uint32_t committed)=0;
@@ -62,16 +66,18 @@ struct WindowSession {
     Status start(const uint8_t* data,size_t n) {
         WindowGeometry wantedGeometry;
         if(!WindowGeometry::fromManifest(data,n,wantedGeometry))return FORMAT;
-        // An image depot keeps images for other boards, uncompressed only.
+        // An image depot keeps images for other boards, uncompressed only, and
+        // patches for this station.
         const uint32_t board=get32(data+36);
-        if(depot ? !knownBoard(board) || n==47 : board!=BOARD)return FORMAT;
+        const bool delta=n==47 && data[42]==WindowManifest::DELTA_PAGES;
+        if(depot ? !knownBoard(board) || (n==47 && !(delta && board==BOARD)) : board!=BOARD)return FORMAT;
         WindowManifest wanted;wanted.size=get32(data);memcpy(wanted.sha,data+4,32);wanted.board=board;
         if(n==47) {
             wanted.coding=data[42];wanted.imageSize=get32(data+43);
-            if(wanted.coding!=WindowManifest::DEFLATE_PAGES || !wanted.imageSize ||
-               wanted.imageSize>store.capacity())return FORMAT;
+            if(delta ? !depot : wanted.coding!=WindowManifest::DEFLATE_PAGES || wanted.imageSize>store.capacity())return FORMAT;
+            if(!wanted.imageSize)return FORMAT;
         }
-        if(!wanted.size || wanted.size>store.capacity())return FORMAT;
+        if(!wanted.size || !(delta?store.acceptsDelta(wanted.size,wanted.imageSize):wanted.size<=store.capacity()))return FORMAT;
         if(state!=IDLE)return manifest.same(wanted) && geometry.chunk==wantedGeometry.chunk?OK:BUSY;
         WindowManifest saved;uint32_t committed=0;
         if(store.load(saved,committed)) {

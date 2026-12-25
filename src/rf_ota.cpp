@@ -147,12 +147,17 @@ Status verifyWithCurrentKeys(const uint8_t* m) {
     if(!OTA_SIGNING::loadKeyring(keys))return STORAGE;
     return verifyManifest(m,MANIFEST_BYTES,keys);
 }
+void copyRunningImageSha(const esp_partition_t* running,uint8_t* out);
 // Before WINDOW_START. A new transfer records its manifest (or clears a
 // stale one); a resumed transfer must present the same signed bytes.
 Status signedWindowStart(const uint8_t* d,size_t n) {
     const auto policy=OTA_SIGNING::policy();
     if(policy==OTA_SIGNING::Policy::Unreadable)return STORAGE;
     if(n!=40 && n!=42 && n!=47)return FORMAT;
+    const bool delta=n==47 && d[42]==WindowManifest::DELTA_PAGES;
+    if(delta && win!=&depotPages)return FORMAT;
+    // Only the signature names the base of a patch: never accepted without it.
+    if(delta && !sessionManifestReady)return REQUIRED;
     WindowManifest saved;uint32_t committed=0;
     const bool idle=win->state==IDLE;
     const bool resume=idle && win->store.load(saved,committed);
@@ -168,6 +173,11 @@ Status signedWindowStart(const uint8_t* d,size_t n) {
     if(n==47) {w.coding=d[42];w.imageSize=get32(d+43);}
     if(win==&pages && get32(sessionManifest+4)!=BOARD)return WRONG_BOARD;
     if((s=manifestCovers(sessionManifest,w))!=labota::OK)return s;
+    if(delta) {
+        uint8_t running[32]{};
+        copyRunningImageSha(esp_ota_get_running_partition(),running);
+        if(memcmp(running,sessionManifest+44,32))return WRONG_BASE;
+    }
     if(!idle)return labota::OK;
     if(resume) {
         uint8_t stored[MANIFEST_BYTES];
@@ -424,6 +434,11 @@ void reply(const uint8_t* request,Status result) {
         index.encode(frame+42);frame[18]=uint8_t(7+DepotIndex::BYTES);uint8_t digest[32];
         const size_t n=42+DepotIndex::BYTES;
         if(REMOTE_AUTH::otaTag(frame,n,digest)) {memcpy(frame+n,digest,16);LoRa_Utils::sendOtaFrame(frame,n+16);}
+        return;
+    }
+    if(request[4]==DELTA_STATUS) {
+        frame[41]=DELTA_VERSION;put32(frame+42,depotIo.patchBytes(0));frame[18]=11;uint8_t digest[32];
+        if(REMOTE_AUTH::otaTag(frame,46,digest)) {memcpy(frame+46,digest,16);LoRa_Utils::sendOtaFrame(frame,62);}
         return;
     }
     if(request[4]==SERVE_STATUS) {
@@ -1006,15 +1021,16 @@ bool handle(const uint8_t* f,size_t n) {
             pageStorage.verifySample(pages.manifest)?labota::OK:VERIFY;
     }
 #endif
-    else if(op==SERVE_STATUS || op==DEPOT_STATUS)result=body?FORMAT:labota::OK;
+    else if(op==SERVE_STATUS || op==DEPOT_STATUS || op==DELTA_STATUS)result=body?FORMAT:labota::OK;
     else if(op==DEPOT_SELECT) {
         // Next manifest goes to a depot slot (0 or 1, +0x80 to discard its
         // resume point) instead of the inactive application slot; 255 returns
-        // to the application slot.
+        // to the application slot. Slot 0 of a 4 MB board with table P2 is its
+        // patch partition, which takes no complete image.
         if(body!=1 || offset)result=FORMAT;
         else if(session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE)result=labota::BUSY;
         else if(f[35]==255) {win=&pages;result=labota::OK;}
-        else if(!depotIo.available || !depotStorage.select(f[35]&0x7f))result=ORDER;
+        else if((f[35]&0x7f)>=DEPOT_SLOTS || !depotIo.patchBytes(f[35]&0x7f) || !depotStorage.select(f[35]&0x7f))result=ORDER;
         // Bit 7: discard this slot's resume point first, like ABORT for the application slot.
         else if((f[35]&0x80) && !depotStorage.discard())result=STORAGE;
         else {win=&depotPages;result=labota::OK;}
