@@ -45,12 +45,72 @@ Relaying requires two separate keys: the target key for end-to-end
 authentication, and a transport key shared by controller, relay and target.
 Each is 32 bytes, represented as 43 unpadded base64url characters.
 
+### P2 partition tables under bench test
+
+The standard `-ota` builds keep the legacy table. Build
+`ttgo-lora32-v21-ota-p2`, `heltec_wifi_lora_32_V3_2-ota-p2` or
+`QRPLabs_LightGateway_Plus_1_0-ota-p2` for P2. Both [CSV tables](../tools/lora_ota/partitions/)
+keep NVS and `otadata` in place. Limits apply to the entire `firmware.bin`.
+
+| Board | app0 / app1 start | Application limit | Patch reserve | Internal depot |
+|---|---|---:|---|---|
+| TTGO 4 MiB | `0x10000` / `0x1e0000` | 1,900,544 bytes | 224 KiB | None |
+| Heltec and QRP Labs 8 MiB | `0x10000` / `0x1f0000` | 1,966,080 bytes | 2 × 128 KiB | 2 × 1,920 KiB |
+
+On 8 MiB boards both depot starts stay at `0x400000` and `0x600000`.
+The last 128 KiB of each former slot become two separate regions,
+`delta0` and `delta1`. Check that every stored image and checkpoint
+fits in 1,920 KiB before migrating. There is
+no space for a third full-size depot image alongside both apps.
+
+From OTA2.6 on, a station can install a signed patch created and
+sent by Graywolf. The TTGO keeps it in `delta0`, which requires table P2. The
+8 MiB boards use an image depot slot with the original table: `delta0` and
+`delta1` are not used there. The web flasher installs the original table:
+a TTGO flashed that way is updated with complete images. OTA2.4 cannot apply a
+patch. See the tests (in French) on
+[Heltec V3.2](tests/2026-12-25/DELTA_APPLICATION_fr.md) and on
+[TTGO through a relay](tests/2026-12-25/DELTA_RELAIS_fr.md), and the
+[OTA2.6 installation from Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md).
+
+On TTGO, SPIFFS shrinks from 128 to 64 KiB and the core dump area from
+64 to 32 KiB. Large crash dumps may no longer fit. The microSD slot uses
+a separate SPI bus. A future depot would need to share the lock in
+`sd_utils.cpp` with APRS logging, reserve log space, verify images after
+reopening and invalidate entries on card removal or replacement. The
+current firmware uses the card for logging only.
+
+#### Planning a one-time local migration
+
+1. On the bench, identify the board, physical flash size, partition table
+   and running app. Finish any pending updates or configuration changes.
+   Make and verify a full private flash backup. Keep USB recovery available.
+2. On TTGO with `min_spiffs`, run
+   `python3 tools/lora_ota/repack_ttgo_spiffs.py backup.bin spiffs-p2.bin`
+   offline. It compares all files after extraction and refuses unexpected
+   files. Allow space for a second configuration copy during radio rollback.
+   SPIFFS stays in place on 8 MiB boards.
+3. During one USB visit, install the matching table at `0x8000`, the app
+   at the **P2** address selected by `otadata` and, on TTGO, the rebuilt
+   SPIFFS at `0x3e8000`. Keep the compatible bootloader, NVS and boot
+   selection. TTGO app1 moves. Install and test a valid application in
+   each slot before relying on rollback.
+4. Verify `[RFOTA] Layout=P2`, capacities, identity, keys and radio profile.
+   Check the running and boot addresses and SHA-256 via HELLO. Sending
+   an app over LoRa cannot migrate a table. Check the actual image size
+   before signing because Graywolf's generic limit exceeds the TTGO P2 limit.
+
+See the [bench results and limits](tests/2026-12-24/PARTITIONS_P2_fr.md).
+Only consider accessible sites after bench validation of the relevant board.
+
 ## 2. Prepare the workstation and files
 
 The [Web Flasher](index.html) publishes the three unified OTA variants and a
 [Python client download](firmware/lora-ota-client.zip). The TTGO/SX1278 full
-cycle has been tested on hardware; the Heltec and QRP Labs ports are compiled
-but still need board-specific bench validation before remote deployment.
+cycle has been tested on hardware, and so has the
+[Heltec V3.2 cycle over a direct link](tests/2026-12-25/OTA_HELTEC_fr.md)
+(report in French). The QRP Labs port is compiled but still needs bench
+validation on its own hardware before remote deployment.
 Select the target in every client command: `--board-id 0x54474732` for TTGO
 (default), `--board-id 0x484C5633` for Heltec V3.2, or
 `--board-id 0x51524C50` for QRP Labs LightGateway Plus 1.0. This identifies
@@ -470,6 +530,29 @@ References: [protocol and integration](proposals/LORA_OTA_BENCH_fr.md),
 [hardware results](tests/2026-11-01/OTA_BLOCK_SIZES.md),
 [block-size comparison](proposals/LORA_OTA_BLOCK_BENCH.md).
 
+### Tracing HELLO through one relay
+
+Use builds with HELLO tracing on both the relay and the target. This
+requires OTA2.6 or later. Open both USB consoles at
+115200 bit/s and wait for startup to finish. Capture the `[RFROUTE]` and
+`[RFOTA] HELLO` lines while running **Check preparation** in Graywolf.
+Find the `offset` of the `rf_tx` event with `op=6` in the transfer log.
+Retries of the same HELLO keep this number.
+
+| Where to match the offset | Expected trace | What it establishes |
+|---|---|---|
+| Relay | `phase=0 request forward:down` | The relay retransmitted the request. |
+| Target | `phase=1 request deliver` | The target passed the request to its OTA handler. |
+| Target | `status=0 reply=sent` | The target accepted the request and sent a reply. Status 5 means busy. |
+| Relay | `phase=2 reply forward:up` | The relay retransmitted the reply to the controller. |
+
+A successful transmission does not prove reception at the next hop.
+The target may also overhear and ignore phases 0 and 3. Check the last
+observed step and any reason given. `drop:route-auth` refers to the hop
+envelope, `drop:command-auth` to the command for the target and
+`drop:counter` to a counter at or below the last accepted value. An
+unreadable frame may leave no trace. Keep timestamps for both captures.
+
 ## Coordination across service profiles
 
 The unified firmware `4.0.2RXT-OTA2.2` includes coordination v1 for the
@@ -500,4 +583,6 @@ on 433.775 MHz, target on 434.100 MHz, transfer on 434.500 MHz / BW500 / SF7 /
 point, five link losses recovered automatically, activation, radio
 confirmation and fresh-session readback succeeded; relay and controller were
 read back on their original service. One bench run through one relay: no
-field validation, no Heltec or QRP Labs hardware run.
+field validation, no Heltec or QRP Labs hardware run. On 25 December 2026, a
+Heltec V3.2 completed the
+[full cycle over a direct link](tests/2026-12-25/OTA_HELTEC_fr.md).

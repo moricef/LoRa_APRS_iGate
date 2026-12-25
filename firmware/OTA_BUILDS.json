@@ -2,25 +2,25 @@
   {
     "environment": "ttgo-lora32-v21-ota",
     "directory": "ttgo-lora32-v21_SD",
-    "version": "4.0.2RXT-OTA2.4",
-    "build_date": "2026-12-24 11:48:26 UTC",
-    "bytes": 1845088,
-    "sha256": "44d3d5b2ccefb3e800a8c537ba7e8fac8ab21f40abf9d30b00b3dea368ea1ee6"
+    "version": "4.0.2RXT-OTA2.6",
+    "build_date": "2026-12-25 18:21:27 UTC",
+    "bytes": 1861808,
+    "sha256": "4d34a85d07aaffae5ba5145533e5a947397ccc8f35ef08a30a49cc00c7aba341"
   },
   {
     "environment": "heltec_wifi_lora_32_V3_2-ota",
     "directory": "heltec_wifi_lora_32_V3_2",
-    "version": "4.0.2RXT-OTA2.4",
-    "build_date": "2026-12-24 11:48:04 UTC",
-    "bytes": 1781616,
-    "sha256": "02a6b79c97a19854b97ea0be9cf0c81064bd5c545a01ad5189602797bc112fd5"
+    "version": "4.0.2RXT-OTA2.6",
+    "build_date": "2026-12-25 18:21:03 UTC",
+    "bytes": 1798768,
+    "sha256": "bf024ba9fa6a299eb1f3c418d1df987b6f6860af14abf73d3062ca14a98a44fe"
   },
   {
     "environment": "QRPLabs_LightGateway_Plus_1_0-ota",
     "directory": "QRPLabs_LightGateway_Plus_1_0",
-    "version": "4.0.2RXT-OTA2.4",
-    "build_date": "2026-12-24 11:48:48 UTC",
-    "bytes": 1797088,
-    "sha256": "19e86414e6af2dd176272fc65043431a4b68e1021e793f83a86ba77642d3540f"
+    "version": "4.0.2RXT-OTA2.6",
+    "build_date": "2026-12-25 18:22:13 UTC",
+    "bytes": 1814288,
+    "sha256": "d216eb452cf1204800ffb1e53c0048664bf9ae3fcb6fdbb7d06de1c6cf5c863d"
   }
 ]

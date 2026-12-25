@@ -48,12 +48,77 @@ pour l’authentification de bout en bout, et une clé de transport commune au
 contrôleur, au relais et à la cible. Toutes deux sont des clés de 32 octets
 représentées en base64url, soit 43 caractères sans remplissage.
 
+### Table P2 en essai sur le banc
+
+Les environnements `-ota` gardent la table historique. Pour produire la
+table P2 et son application, compiler `ttgo-lora32-v21-ota-p2`,
+`heltec_wifi_lora_32_V3_2-ota-p2` ou `QRPLabs_LightGateway_Plus_1_0-ota-p2`.
+Les deux [tables CSV](../tools/lora_ota/partitions/) conservent la NVS et
+`otadata`. Les plafonds concernent le fichier `firmware.bin` complet.
+
+| Carte | Début app0 / app1 | Maximum par application | Réserve pour correctif | Dépôt interne |
+|---|---|---:|---|---|
+| TTGO 4 Mio | `0x10000` / `0x1e0000` | 1 900 544 octets | 224 Kio | Aucun |
+| Heltec et QRP Labs 8 Mio | `0x10000` / `0x1f0000` | 1 966 080 octets | 2 × 128 Kio | 2 × 1 920 Kio |
+
+Sur 8 Mio, chaque emplacement du dépôt commence à son ancienne adresse
+(`0x400000` et `0x600000`). Les zones `delta0` et `delta1` occupent les
+128 derniers Kio de chacun. Elles sont disjointes. Avant migration, vérifier
+que chaque image et chaque reprise dans le dépôt tient dans 1 920 Kio.
+Un troisième firmware complet ne tient pas en flash avec les deux applications.
+
+À partir de l’OTA2.6, une station peut installer un correctif
+signé, créé et envoyé par Graywolf. Le TTGO le garde dans `delta0`, ce qui
+demande la table P2. Les cartes de 8 Mio utilisent un emplacement du dépôt
+d’images, avec la table historique : `delta0` et `delta1` n’y servent pas.
+Le flasher installe la table historique : une TTGO flashée ainsi se met à
+jour par image complète. L’OTA2.4 ne sait pas appliquer un correctif. Voir
+les essais sur [Heltec V3.2](tests/2026-12-25/DELTA_APPLICATION_fr.md) et
+sur [TTGO à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md), puis
+l’[installation de l’OTA2.6 depuis Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md).
+
+Sur TTGO, SPIFFS passe de 128 à 64 Kio et le coredump de 64 à 32 Kio.
+Le nouveau plafond peut empêcher l’enregistrement d’un diagnostic de panne
+volumineux. Pour agrandir le dépôt, le lecteur microSD utilise déjà un bus
+SPI distinct et le verrou de `sd_utils.cpp`. Un futur dépôt devra partager
+ce verrou avec le journal APRS, réserver la place du journal, vérifier
+l’image après réouverture et retirer l’entrée en cas de carte absente
+ou remplacée. La microSD ne sert actuellement qu’au journal.
+
+#### Migration locale unique à préparer
+
+1. Sur le banc, relever le modèle, la capacité physique, la table et
+   l’application active. Terminer toute mise à jour ou configuration en
+   attente. Sauvegarder la flash entière et vérifier la sauvegarde. Garder
+   cette copie privée avec le moyen de restauration USB.
+2. Sur TTGO avec table `min_spiffs`, préparer le nouveau SPIFFS hors ligne
+   avec `python3 tools/lora_ota/repack_ttgo_spiffs.py sauvegarde.bin spiffs-p2.bin`.
+   L’outil compare les fichiers après réextraction et s’arrête en présence
+   de fichiers inattendus. Vérifier la marge pour une deuxième copie de
+   la configuration lors du retour automatique. Sur 8 Mio, SPIFFS ne bouge pas.
+3. En une intervention USB, charger la table du bon modèle à `0x8000`,
+   l’application à l’adresse **P2** sélectionnée par `otadata` et, sur TTGO,
+   le SPIFFS reconstruit à `0x3e8000`. Préserver le bootloader compatible,
+   la NVS et la sélection de démarrage. Sur TTGO, l’ancienne app1 a changé
+   d’adresse. Avant de compter sur le retour arrière, installer et tester
+   une application valide dans chacun des deux emplacements.
+4. Vérifier au redémarrage `[RFOTA] Layout=P2`, les capacités, l’identité,
+   les clés et le profil. Vérifier via HELLO l’adresse active, celle du
+   prochain démarrage et le SHA-256. Une application seule envoyée par
+   LoRa ne migre pas la table. Le plafond générique de Graywolf ne suffit
+   pas pour un TTGO P2. Vérifier la longueur du binaire avant signature.
+
+Les [essais du banc](tests/2026-12-24/PARTITIONS_P2_fr.md) délimitent
+la validation. Réserver la suite aux sites accessibles après validation
+du modèle concerné sur le banc.
+
 ## 2. Préparer le poste et les fichiers
 
 Le [Web Flasher](index.html) publie les trois variants OTA unifiés et le
 [client Python téléchargeable](firmware/lora-ota-client.zip). Le cycle complet
-TTGO/SX1278 a été vérifié sur cartes ; les ports Heltec et QRP Labs compilent
-mais restent à tester sur leur matériel avant déploiement distant.
+a été vérifié sur cartes pour TTGO/SX1278 et, en liaison directe, pour
+[Heltec V3.2](tests/2026-12-25/OTA_HELTEC_fr.md). Le port QRP Labs compile
+mais reste à tester sur son matériel avant déploiement distant.
 Indiquer le modèle de la cible dans les commandes : `--board-id 0x54474732`
 pour TTGO (défaut), `--board-id 0x484C5633` pour Heltec V3.2 ou
 `--board-id 0x51524C50` pour QRP Labs LightGateway Plus 1.0.
@@ -486,6 +551,29 @@ Références : [protocole et intégration](proposals/LORA_OTA_BENCH_fr.md),
 [résultats matériels](tests/2026-11-01/OTA_BLOCK_SIZES_fr.md),
 [comparaison des blocs](proposals/LORA_OTA_BLOCK_BENCH_fr.md).
 
+### Suivre un HELLO via un relais
+
+Utiliser sur le relais et la cible un build avec les traces HELLO
+(OTA2.6 ou ultérieur). Ouvrir les deux consoles USB à
+115200 bit/s et attendre la fin du démarrage. Enregistrer les lignes
+`[RFROUTE]` et `[RFOTA] HELLO` pendant **Check preparation** dans Graywolf.
+Relever dans le journal de transfert le champ `offset` de `rf_tx` avec
+`op=6`. Les tentatives d’un même HELLO gardent ce numéro.
+
+| Où chercher le même offset | Trace attendue | Ce qu’elle établit |
+|---|---|---|
+| Relais | `phase=0 request forward:down` | Le relais a réémis la demande. |
+| Cible | `phase=1 request deliver` | La cible a transmis la demande au traitement OTA. |
+| Cible | `status=0 reply=sent` | La cible a accepté la demande et émis la réponse. Le statut 5 indique une session occupée. |
+| Relais | `phase=2 reply forward:up` | Le relais a réémis la réponse vers le contrôleur. |
+
+Une émission réussie ne prouve pas la réception au saut suivant. La cible
+peut aussi entendre et ignorer les phases 0 et 3. Vérifier la dernière
+étape observée et le motif éventuel. `drop:route-auth` concerne l’enveloppe
+du trajet, `drop:command-auth` la commande destinée à la cible et
+`drop:counter` un compteur déjà atteint ou dépassé. Une trame illisible
+peut ne laisser aucune trace. Conserver les horaires des deux captures.
+
 ## Coordination de profils de service differents
 
 Le firmware unifie `4.0.2RXT-OTA2.2` comprend une coordination v1 commune aux
@@ -520,4 +608,5 @@ liaison du relais vers la cible. Image de 1 785 408 octets en blocs de
 reprises automatiquement, activation, confirmation radio et relecture en
 nouvelle session reussies ; relais et controleur relus sur leur service
 initial. Un seul passage de banc, un seul relais : pas de validation terrain
-ni Heltec ou QRP Labs.
+ni Heltec ou QRP Labs. Le 25 décembre 2026, une Heltec V3.2 a passé le
+[cycle complet en liaison directe](tests/2026-12-25/OTA_HELTEC_fr.md).

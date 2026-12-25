@@ -33,11 +33,12 @@ Ce travail compare les formats et le coût des codecs. Il ne constitue pas
 une décision de format ni une validation de la chaîne complète de relayage.
 Les tailles avec RXT sont des estimations distinctes des essais de codec.
 
-[Mises à jour par LoRa : approche combinée](proposals/LORA_OTA_COMBINED.md) · [PDF](proposals/LORA_OTA_COMBINED.pdf)
-(en anglais), état au 14 décembre 2026. Couvre le transport par pages, les
-mises à jour servies entre voisins directs, le dépôt d’images et la vérification
-par radio du SHA-256 renvoyé par `HELLO` sur Heltec V3.2 après installation
-USB. Le suivi sur le profil normal est implémenté dans les versions locales.
+[Mises à jour par LoRa : approche combinée](proposals/LORA_OTA_COMBINED_fr.md) · [PDF français](proposals/LORA_OTA_COMBINED_fr.pdf) ·
+[English](proposals/LORA_OTA_COMBINED.md) · [English PDF](proposals/LORA_OTA_COMBINED.pdf)
+: état au 24 décembre 2026 et suite prévue. Couvre le transport par pages, les
+mises à jour servies entre voisins directs, le dépôt d’images, les tables P2, la
+vérification de la base signée d’un différentiel et le travail restant.
+Le suivi sur le profil normal est implémenté dans les versions locales.
 Le banc a validé le retour au profil normal après perte de rapports.
 
 [Transfert servi entre voisins et rapports de progression](proposals/LORA_OTA_SERVE.md)
@@ -90,6 +91,16 @@ spécification actuelle.
 | 14 décembre 2026 | [Rapports OTA sur le profil normal](tests/2026-12-14/RAPPORTS_OTA_fr.md) · Transfert depuis un dépôt, reprise du suivi, réception APRS et contrôle final |
 | 14 décembre 2026 | [Manifeste signé par l’opérateur](tests/2026-12-14/MANIFESTE_SIGNE_fr.md) · Refus vérifiés par la station, révocation de clé, mise à jour signée servie depuis un dépôt |
 | 23 décembre 2026 | [Configuration signée par LoRa](tests/2026-12-23/CONFIGURATION_LORA_fr.md) · Texte en quatre messages, clé opérateur, confirmation et retour automatique après dix minutes |
+| 24 décembre 2026 | [Diagnostic HELLO par relais](tests/2026-12-24/HELLO_RELAIS_fr.md) · Réponse authentifiée et refus d’un compteur périmé observés sur deux consoles |
+| 24 décembre 2026 | [Tables de partitions P2](tests/2026-12-24/PARTITIONS_P2_fr.md) · Démarrage du TTGO sur les deux emplacements et contrôle par LoRa via la Heltec |
+| 24 décembre 2026 | [Base signée d’un différentiel](tests/2026-12-24/BASE_DIFFERENTIEL_fr.md) · Base différente refusée et base identique vérifiée par LoRa via un relais |
+| 25 décembre 2026 | [SF du contrôleur local via Graywolf](tests/2026-12-25/LOCAL_RADIO_SF_fr.md) · Confirmation LoRa avec TX SF7 et RX SF12, puis retour des deux stations à SF12 |
+| 25 décembre 2026 | [Fréquence et taux de codage via Graywolf](tests/2026-12-25/LOCAL_RADIO_PROFILE_fr.md) · Confirmation LoRa entre deux profils RX/TX distincts |
+| 25 décembre 2026 | [Réception d’un correctif signé](tests/2026-12-25/DELTA_RECEPTION_fr.md) · Mauvaise base refusée, interruption et reprise sur Heltec en liaison directe |
+| 25 décembre 2026 | [Installation d’un correctif signé](tests/2026-12-25/DELTA_APPLICATION_fr.md) · Correctif modifié refusé, redémarrage pendant la reconstruction, retour arrière et confirmation sur Heltec |
+| 25 décembre 2026 | [Correctif installé à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md) · TTGO en table P2, redémarrage du relais puis de la station, retour arrière et confirmation |
+| 25 décembre 2026 | [OTA2.6 installée par correctif depuis Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md) · Heltec en liaison directe et TTGO en table P2 par un relais |
+| 25 décembre 2026 | [Mise à jour LoRa d’une Heltec V3.2](tests/2026-12-25/OTA_HELTEC_fr.md) · Image signée en liaison directe, retour arrière automatique, réactivation et confirmation par radio |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans

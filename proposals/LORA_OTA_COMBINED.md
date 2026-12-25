@@ -1,9 +1,11 @@
 ---
 title: "Firmware updates over LoRa — a combined approach"
-subtitle: "Proposal of 7 November 2026, status updated 24 December 2026 (settings and keys over LoRa)"
+subtitle: "Proposal of 7 November 2026, status updated 25 December 2026 (delta updates tested on the bench)"
 lang: en
 geometry: margin=2cm
 ---
+
+[Version française](LORA_OTA_COMBINED_fr.md)
 
 ## Summary
 
@@ -12,12 +14,15 @@ neighbours are available. An 8 MB station can also store and serve an image
 for another board model. Progress reports on the normal profile and the
 operator-signed manifest are in the 15 December pre-releases. Since
 23 December, development builds also change the WebUI settings and the
-operator signing keys over LoRa. Delta updates and automatic campaigns
-remain planned.
+operator signing keys over LoRa. Since 25 December they also install a signed
+patch created and sent by Graywolf. Bench tests, reported in French: a
+[Heltec V3.2 directly](../tests/2026-12-25/DELTA_APPLICATION_fr.md) and a
+[TTGO with table P2 through a relay](../tests/2026-12-25/DELTA_RELAIS_fr.md).
+Automatic campaigns remain planned.
 
-The next design decision is the partition table. The current radio update
-mechanism cannot change it, so sites will keep their installed layout until
-the next local reflash.
+P2 stays experimental. The current radio update mechanism cannot change the
+partition table, so sites will keep their installed layout until the next
+local reflash.
 
 ## Implemented by 24 December 2026
 
@@ -47,6 +52,19 @@ the next local reflash.
   **Remote settings** panel sends them. Validated on the bench on 23 and
   24 December 2026, including the automatic return after a frequency change
   that cut the link.
+- **P2 partition tables (experimental).** Opt-in builds reserve space for a
+  patch and list the image depot in the table. The TTGO booted from both
+  application slots and the Heltec V3.2 relayed for it; the QRP Labs table was
+  only compiled. See the
+  [bench results](../tests/2026-12-24/PARTITIONS_P2_fr.md) (in French).
+- **Delta base check.** Graywolf's preparation check accepts an
+  operator-signed delta manifest and compares its base SHA-256 with the
+  running image reported by the authenticated `HELLO`. On the bench, through
+  a relay, a different base was refused and the matching base was verified.
+  See the [bench results](../tests/2026-12-24/BASE_DIFFERENTIEL_fr.md)
+  (in French). This code is in Graywolf's `feature/dec406` branch, the working
+  branch. Its window takes an existing manifest; only the bench tool
+  `tools/lora_ota/delta_base_bench` creates one.
 - **Additional command features.** Signed restart is available. The
   [Graywolf pre-release](https://github.com/moricef/graywolf/releases/tag/rxt-af58bd56)
   persists command counters per key and can resynchronise with stations
@@ -96,6 +114,19 @@ transfers, multiple relays, range and operation on a busy APRS channel untested.
 Most of a patch comes from code that moves: the same source built twice differs
 by 495 bytes. Keeping the model and the codec outside the application is what
 keeps format changes small.
+
+P2 reserves the following space for a patch:
+
+| Board | Reserved space |
+|---|---|
+| TTGO LoRa32 V2.1 (4 MB) | One area of 224 KiB |
+| Heltec V3.2, QRP Labs (8 MB) | Two separate areas of 128 KiB |
+
+No code joins the two areas, so a patch has to fit in one of them. The 203 KB
+and 302 KB patches above exceed 128 KiB, and the 302 KB patch also exceeds the
+TTGO area. On 8 MB boards the current code therefore does not use these areas:
+the patch goes into an image depot slot. When a patch does not fit, the
+complete image has to be sent.
 
 ## Two ways to run a campaign
 
@@ -214,22 +245,17 @@ file and the image read back over USB. The check sent no firmware.
 
 ## Remaining work, in the proposed order
 
-1. Agree the partition layout and the maximum model size for each board.
-   The design needs room for delta updates and a larger image depot.
-2. Repeat the radio check after an over-the-air install and on the other boards.
-   Check the delta base named by the signed manifest against the running
-   image before applying a patch (the manifest reserves the field; delta
-   packages are refused until then).
-3. Apply the delta in order into the inactive slot over the page transport,
-   with resume by patch position. Evaluate `esp_delta_ota` with the Arduino
-   core and verify the resulting image on hardware.
-4. Measure report delivery and APRS availability on other profiles and
+1. Test the patch on a QRP Labs board, through several relays and in the field.
+   Decide on P2 for the TTGO: storing a patch there requires it, and its
+   application slot is smaller. On 8 MB boards the patch goes into the image
+   depot, without P2.
+2. Measure report delivery and APRS availability on other profiles and
    under field conditions.
-5. Add broadcast with forward error correction and automatic campaigns.
+3. Add broadcast with forward error correction and automatic campaigns.
 
 ## Open points
 
-- Partition sizes, model limit and the codec module interface.
+- Final partition sizes, model limit and the codec module interface.
 - Whether to refuse images older than the running one. Key renewal over
   radio is available with `KEY=` (see above).
 - Cost of the initial 60-second report interval on different radio profiles.
