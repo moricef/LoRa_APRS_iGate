@@ -65,8 +65,15 @@ Sur 8 Mio, chaque emplacement du dépôt commence à son ancienne adresse
 (`0x400000` et `0x600000`). Les zones `delta0` et `delta1` occupent les
 128 derniers Kio de chacun. Elles sont disjointes. Avant migration, vérifier
 que chaque image et chaque reprise dans le dépôt tient dans 1 920 Kio.
-La réserve ne permet pas encore d’appliquer un correctif. Un troisième
-firmware complet ne tient pas en flash avec les deux applications.
+Un troisième firmware complet ne tient pas en flash avec les deux applications.
+
+Dans la version de développement, une station peut installer un correctif
+signé, créé et envoyé par Graywolf. Le TTGO le garde dans `delta0`, ce qui
+demande la table P2. Les cartes de 8 Mio utilisent un emplacement du dépôt
+d’images, avec la table historique : `delta0` et `delta1` n’y servent pas.
+Les pré-versions OTA2.4 publiées ne savent pas appliquer un correctif. Voir
+les essais sur [Heltec V3.2](tests/2026-12-25/DELTA_APPLICATION_fr.md) et
+sur [TTGO à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md).
 
 Sur TTGO, SPIFFS passe de 128 à 64 Kio et le coredump de 64 à 32 Kio.
 Le nouveau plafond peut empêcher l’enregistrement d’un diagnostic de panne
@@ -107,8 +114,9 @@ du modèle concerné sur le banc.
 
 Le [Web Flasher](index.html) publie les trois variants OTA unifiés et le
 [client Python téléchargeable](firmware/lora-ota-client.zip). Le cycle complet
-TTGO/SX1278 a été vérifié sur cartes ; les ports Heltec et QRP Labs compilent
-mais restent à tester sur leur matériel avant déploiement distant.
+a été vérifié sur cartes pour TTGO/SX1278 et, en liaison directe, pour
+[Heltec V3.2](tests/2026-12-25/OTA_HELTEC_fr.md). Le port QRP Labs compile
+mais reste à tester sur son matériel avant déploiement distant.
 Indiquer le modèle de la cible dans les commandes : `--board-id 0x54474732`
 pour TTGO (défaut), `--board-id 0x484C5633` pour Heltec V3.2 ou
 `--board-id 0x51524C50` pour QRP Labs LightGateway Plus 1.0.
@@ -598,4 +606,5 @@ liaison du relais vers la cible. Image de 1 785 408 octets en blocs de
 reprises automatiquement, activation, confirmation radio et relecture en
 nouvelle session reussies ; relais et controleur relus sur leur service
 initial. Un seul passage de banc, un seul relais : pas de validation terrain
-ni Heltec ou QRP Labs.
+ni Heltec ou QRP Labs. Le 25 décembre 2026, une Heltec V3.2 a passé le
+[cycle complet en liaison directe](tests/2026-12-25/OTA_HELTEC_fr.md).

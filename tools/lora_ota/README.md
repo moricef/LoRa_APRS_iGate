@@ -29,6 +29,8 @@ deliberately tests rollback before reactivation and confirmation.
 `--replace-existing` explicitly discards the previous inactive candidate's
 resume point. Do not use it when resuming the same image.
 
-The TTGO/SX1278 full-cycle laboratory test used 160-byte blocks. The Heltec
-and QRP Labs builds are compiled ports, not hardware-validated OTA results.
+The TTGO/SX1278 full-cycle laboratory test used 160-byte blocks. A
+Heltec V3.2 completed the full cycle over a direct link on 25 December 2026
+([report, in French](../../docs/tests/2026-12-25/OTA_HELTEC_fr.md)). The QRP
+Labs build is a compiled port, not a hardware-validated OTA result.
 Keep board-specific first installations and OTA trials on the bench.

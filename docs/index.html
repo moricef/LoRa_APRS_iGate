@@ -75,7 +75,7 @@
 
     <div class="board">
       <h3>TTGO LoRa32 v2.1 avec microSD et OTA LoRa</h3>
-      <p class="build-time">Build : 15 décembre 2026 à 17:14:15 UTC</p>
+      <p class="build-time">Build : 24 décembre 2026 à 11:48:26 UTC</p>
       <esp-web-install-button class="install-btn" manifest="manifest-ttgo-lora32-v21-sd.json">
         <button slot="activate">Installer ou mettre à jour</button>
         <span slot="unsupported">Navigateur non compatible. Utilisez Chrome, Edge ou Chromium.</span>
@@ -85,7 +85,7 @@
 
     <div class="board">
       <h3>Heltec WiFi LoRa 32 V3.2</h3>
-      <p class="build-time">Build : 15 décembre 2026 à 17:13:52 UTC</p>
+      <p class="build-time">Build : 24 décembre 2026 à 11:48:04 UTC</p>
       <esp-web-install-button class="install-btn" manifest="manifest-heltec-wifi-lora-32-v3-2.json">
         <button slot="activate">Installer ou mettre à jour</button>
         <span slot="unsupported">Navigateur non compatible. Utilisez Chrome, Edge ou Chromium.</span>
@@ -95,7 +95,7 @@
 
     <div class="board">
       <h3>QRP Labs LightGateway Plus 1.0</h3>
-      <p class="build-time">Build : 15 décembre 2026 à 17:14:38 UTC</p>
+      <p class="build-time">Build : 24 décembre 2026 à 11:48:48 UTC</p>
       <esp-web-install-button class="install-btn" manifest="manifest-qrplabs-lightgateway-plus-1-0.json">
         <button slot="activate">Installer ou mettre à jour</button>
         <span slot="unsupported">Navigateur non compatible. Utilisez Chrome, Edge ou Chromium.</span>
@@ -106,7 +106,7 @@
 
   <p class="version">Trois variants <strong>4.0.2RXT-OTA2.4</strong> du 24 décembre 2026 (TTGO 11:48:26, Heltec 11:48:04, QRP Labs 11:48:48 UTC) : réglages de la WebUI et clés de signature de l'opérateur modifiables à distance par LoRa, par des commandes signées <code>CFG=</code> et <code>KEY=</code> (Graywolf récent requis, panneau <em>Remote settings</em>). Un changement de fréquence, de facteur d'étalement, de bande, de taux de codage ou de puissance ne prend effet qu'au redémarrage, et la station reprend d'elle-même sa configuration précédente sans confirmation dans les 10 minutes. Mots de passe, réseaux Wi-Fi, indicatif et gestion à distance restent inaccessibles. Comprend la version du 15 décembre : images signées par l'opérateur et rapports de progression pendant une mise à jour servie.</p>
 
-  <p>Le cycle FUOTA complet a été testé sur des builds TTGO/SX1278 précédents : transfert, activation, rollback temporisé, réactivation et confirmation radio. Sur le build TTGO du 8 décembre, <code>?APRSV</code> a répondu par radio avec digi et APRS-IS désactivés ; la date renvoyée et la configuration conservée ont été vérifiées. Le 9 décembre, sur TTGO, le chemin de retour a été vérifié par radio avec des trames aux chemins imposés : relais nommé appris, conservé après une trame relayée seulement par <code>WIDE1*,WIDE2*</code>, puis remplacé par DIRECT. Ce nouveau build n'a pas encore refait un cycle FUOTA complet. Les nouveaux builds Heltec et QRP Labs compilent, sans essai matériel de ces correctifs.</p>
+  <p>Le cycle FUOTA complet a été testé sur des builds TTGO/SX1278 précédents : transfert, activation, rollback temporisé, réactivation et confirmation radio. Sur le build TTGO du 8 décembre, <code>?APRSV</code> a répondu par radio avec digi et APRS-IS désactivés ; la date renvoyée et la configuration conservée ont été vérifiées. Le 9 décembre, sur TTGO, le chemin de retour a été vérifié par radio avec des trames aux chemins imposés : relais nommé appris, conservé après une trame relayée seulement par <code>WIDE1*,WIDE2*</code>, puis remplacé par DIRECT. Le 25 décembre, le build Heltec V3.2 publié ici a passé le <a href="tests/2026-12-25/OTA_HELTEC_fr.md">cycle FUOTA complet</a> en liaison directe, avec une image signée. Le build TTGO OTA2.4 n'a pas encore refait ce cycle. Le build QRP Labs compile, sans essai matériel.</p>
   <p><a href="tests/2026-11-14/FULL_RELAYED_OTA_CYCLE_VALIDATION_20261114_en.md">Full-cycle RF report (English)</a> &middot; <a href="tests/2026-11-14/VALIDATION_CYCLE_OTA_COMPLET_20261114_fr.md">Compte rendu fran&ccedil;ais</a><br>
   <a href="firmware/lora-ota-client.zip">Download Python OTA client</a> &middot; <a href="firmware/lora-ota-client.zip.sha256">SHA-256</a> &middot; <a href="LORA_OTA_GUIDE.md">Setup and transfer guide (English)</a> &middot; <a href="LORA_OTA_GUIDE_fr.md">Guide fran&ccedil;ais</a><br>
   Provision initial firmware, command keys and (for relaying) route keys before deployment. Use 128-byte blocks for new transfers. Target board IDs: TTGO <code>0x54474732</code>, Heltec <code>0x484C5633</code>, QRP Labs <code>0x51524C50</code>.</p>

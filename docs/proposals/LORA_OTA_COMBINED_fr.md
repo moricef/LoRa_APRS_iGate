@@ -1,6 +1,6 @@
 ---
 title: "Mises à jour du firmware par LoRa : une approche combinée"
-subtitle: "Proposition du 7 novembre 2026, état au 24 décembre 2026 (tables de partitions et vérification de la base du différentiel)"
+subtitle: "Proposition du 7 novembre 2026, état au 25 décembre 2026 (mise à jour différentielle essayée sur le banc)"
 lang: fr-FR
 geometry: margin=2cm
 ---
@@ -15,10 +15,10 @@ aussi stocker et servir une image destinée à un autre modèle de carte. Les
 rapports d’avancement sur le profil normal et le manifeste signé par
 l’opérateur sont dans les pré-versions du 15 décembre. Depuis le 23 décembre,
 les versions de développement modifient aussi par LoRa les réglages de la
-WebUI et les clés de signature de l’opérateur. Deux étapes préparatoires aux
-mises à jour différentielles sont faites sur le banc : les tables de
-partitions P2 et la vérification par Graywolf de la base signée du
-différentiel. Aucun correctif ne peut encore être créé, envoyé ou appliqué.
+WebUI et les clés de signature de l’opérateur. Depuis le 25 décembre, elles
+installent aussi un correctif signé, créé et envoyé par Graywolf : essais sur
+banc avec une [Heltec V3.2 en direct](../tests/2026-12-25/DELTA_APPLICATION_fr.md)
+et une [TTGO en table P2 par un relais](../tests/2026-12-25/DELTA_RELAIS_fr.md).
 Les campagnes automatiques restent à l’état de projet.
 
 P2 reste expérimentale. Le mécanisme actuel de mise à jour par radio ne peut
@@ -131,8 +131,9 @@ P2 réserve la place suivante pour un correctif :
 
 Aucun code ne réunit les deux zones : un correctif doit donc tenir dans une
 seule. Les correctifs de 203 Ko et 302 Ko ci-dessus dépassent 128 Kio, et celui
-de 302 Ko dépasse aussi la zone de la TTGO. La décision, pour un correctif qui
-ne tient pas, est d’envoyer l’image complète.
+de 302 Ko dépasse aussi la zone de la TTGO. Sur les cartes de 8 Mo, le code
+actuel n’utilise donc pas ces zones : le correctif va dans un emplacement du
+dépôt d’images. Si un correctif ne tient pas, il faut envoyer l’image complète.
 
 ## Deux façons de mener une campagne
 
@@ -264,23 +265,13 @@ aucun firmware.
 
 ## Travail restant, dans l’ordre proposé
 
-1. **Prochaine étape :** créer dans Graywolf le correctif et son manifeste
-   signé, à partir de l’image en cours et de la nouvelle. Indiquer la taille du
-   correctif et choisir l’image complète quand il ne tient pas. Le code de
-   Graywolf sait signer un manifeste de différentiel, mais ni sa fenêtre ni son
-   API n’en créent. Compléter le guide de l’opérateur avec cette fonction.
-2. Transférer le correctif vers la zone réservée avec le transport par pages.
-   D’ici là, Graywolf refuse les transferts de différentiel.
-3. Contrôler de nouveau la base signée sur la station, puis appliquer le
-   correctif dans l’emplacement inactif, avec reprise après une interruption.
-   Évaluer `esp_delta_ota` avec le cœur Arduino et vérifier l’image obtenue sur
-   une carte. Refaire la vérification de la base après une installation par
-   radio et sur les autres cartes. Trancher sur P2 d’après ces résultats : la
-   place des correctifs sur les cartes de 8 Mo, et les 54 240 octets laissés
-   libres dans l’emplacement d’application de la TTGO par le build essayé.
-4. Mesurer la réception des rapports et la disponibilité de l’APRS sur d’autres
+1. Essayer le correctif sur une QRP Labs, à travers plusieurs relais et en
+   conditions réelles. Trancher sur P2 pour les TTGO : c’est la condition pour
+   y stocker un correctif, et l’emplacement d’application y est plus petit. Sur
+   les cartes de 8 Mo, le correctif va dans le dépôt d’images, sans P2.
+2. Mesurer la réception des rapports et la disponibilité de l’APRS sur d’autres
    profils et en conditions réelles.
-5. Ajouter la diffusion avec correction d’erreurs directe et les campagnes
+3. Ajouter la diffusion avec correction d’erreurs directe et les campagnes
    automatiques.
 
 ## Points ouverts

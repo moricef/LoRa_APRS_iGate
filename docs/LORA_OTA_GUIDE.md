@@ -60,8 +60,16 @@ keep NVS and `otadata` in place. Limits apply to the entire `firmware.bin`.
 On 8 MiB boards both depot starts stay at `0x400000` and `0x600000`.
 The last 128 KiB of each former slot become two separate regions,
 `delta0` and `delta1`. Check that every stored image and checkpoint
-fits in 1,920 KiB before migrating. Patch application is still pending.
-There is no space for a third full-size depot image alongside both apps.
+fits in 1,920 KiB before migrating. There is
+no space for a third full-size depot image alongside both apps.
+
+In the development version a station can install a signed patch created and
+sent by Graywolf. The TTGO keeps it in `delta0`, which requires table P2. The
+8 MiB boards use an image depot slot with the original table: `delta0` and
+`delta1` are not used there. The published OTA2.4 prereleases cannot apply a
+patch. See the tests (in French) on
+[Heltec V3.2](tests/2026-12-25/DELTA_APPLICATION_fr.md) and on
+[TTGO through a relay](tests/2026-12-25/DELTA_RELAIS_fr.md).
 
 On TTGO, SPIFFS shrinks from 128 to 64 KiB and the core dump area from
 64 to 32 KiB. Large crash dumps may no longer fit. The microSD slot uses
@@ -97,8 +105,10 @@ Only consider accessible sites after bench validation of the relevant board.
 
 The [Web Flasher](index.html) publishes the three unified OTA variants and a
 [Python client download](firmware/lora-ota-client.zip). The TTGO/SX1278 full
-cycle has been tested on hardware; the Heltec and QRP Labs ports are compiled
-but still need board-specific bench validation before remote deployment.
+cycle has been tested on hardware, and so has the
+[Heltec V3.2 cycle over a direct link](tests/2026-12-25/OTA_HELTEC_fr.md)
+(report in French). The QRP Labs port is compiled but still needs bench
+validation on its own hardware before remote deployment.
 Select the target in every client command: `--board-id 0x54474732` for TTGO
 (default), `--board-id 0x484C5633` for Heltec V3.2, or
 `--board-id 0x51524C50` for QRP Labs LightGateway Plus 1.0. This identifies
@@ -571,4 +581,6 @@ on 433.775 MHz, target on 434.100 MHz, transfer on 434.500 MHz / BW500 / SF7 /
 point, five link losses recovered automatically, activation, radio
 confirmation and fresh-session readback succeeded; relay and controller were
 read back on their original service. One bench run through one relay: no
-field validation, no Heltec or QRP Labs hardware run.
+field validation, no Heltec or QRP Labs hardware run. On 25 December 2026, a
+Heltec V3.2 completed the
+[full cycle over a direct link](tests/2026-12-25/OTA_HELTEC_fr.md).
