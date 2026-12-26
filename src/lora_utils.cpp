@@ -610,6 +610,7 @@ namespace LoRa_Utils {
         if (!Config.loramodule.txActive) return true;
         const int format = LACF::transmitFormat(Config.loramodule.txFormat,
                                                 rxtContext ? &rxtContext->nativeRxt : nullptr);
+        if (format == 3 && !LACF::start()) Utils::println("[LACF] Codec not started");
         const bool lacfRelay = format == 3 && rxtContext;
         const bool relayOnly = rxtContext && rxtContext->nativeRxt.relayOnly;
         if (rxtContext && !rxtContext->nativeRxt.lacfFrame.empty() && !lacfRelay) return true;
@@ -1015,7 +1016,8 @@ namespace LoRa_Utils {
             !RF_OTA::servedFrame(data,length)) return "";
         if (RF_OTA::handle(data,length)) return "";
         // LACF v2 owns all four kinds; incompatible draft-0 frames must not bypass its validation.
-        if (Config.loramodule.txFormat == 3 && LACF::isFrame(data, length)) {
+        // start() does nothing once the codec runs; the format can change without a restart.
+        if (Config.loramodule.txFormat == 3 && LACF::isFrame(data, length) && LACF::start()) {
             std::string tnc2;
             std::vector<NATIVE_APRS::RxtTuple> rxt;
             LACF::Info info;
