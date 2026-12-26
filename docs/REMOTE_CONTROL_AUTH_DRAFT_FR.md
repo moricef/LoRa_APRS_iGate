@@ -229,6 +229,33 @@ existante s’applique aussi aux commandes RXT.
 La variante expérimentale OTA accepte en plus les commandes de profil
 [documentées ici](proposals/LORA_OTA_BENCH_fr.md#commandes-aprs-authentifiées--premier-essai-radio).
 
+## Essai radio par rafales (`TEST=`) — 26 décembre 2026
+
+Pour vérifier si une station gêne d'autres équipements sur son site.
+Commandes signées, acceptées uniquement par LoRa :
+
+| Commande | Effet |
+|---|---|
+| `TEST=BURST` | Rafales de 5 s, silences de 10 s, 30 s au total |
+| `TEST=BURST,<émission>,<silence>,<total>` | Mêmes rafales avec ces durées, en secondes ; total de 180 s au plus |
+| `TEST=STOP` | Arrêt immédiat |
+| `TEST=?` | État, temps restant et nombre de trames émises |
+
+- **Émission :** fréquence, SF, largeur de bande et puissance habituels. Les
+  trames de 48 octets contiennent l'indicatif, le nom tactique et un numéro ;
+  leur type `3C FF 7C` n'est décodé par aucune station, donc elles ne sont ni
+  relayées ni envoyées à APRS-IS. Une rafale n'attend pas que le canal soit
+  libre.
+- **Silences :** la station écoute et accepte `TEST=STOP`, `TEST=?`, `TX=` et
+  `RESTART`. Toute autre commande signée reçoit l'état de l'essai et n'est
+  pas exécutée. Un silence complet suit chaque réponse. Le silence minimal
+  dépend du SF : deux fois la durée d'une commande, plus une seconde.
+- **Fin :** la station s'arrête seule à la fin de la durée totale. Rien n'est
+  enregistré, un redémarrage ne relance donc pas l'essai.
+- **Service :** relais, balises et trafic iGate sont suspendus, puis rétablis.
+- **Refus :** mise à jour OTA en cours, mode éco, TX coupé. L'OTA par LoRa est
+  refusée pendant l'essai.
+
 ## Diagnostic local et rôle digi — correction du 8 décembre 2026
 
 Dans la branche OTA, les messages RF locaux sont traités même si le digi

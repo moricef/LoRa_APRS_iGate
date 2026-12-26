@@ -220,6 +220,33 @@ RF-only restriction also applies to RXT commands.
 The experimental OTA variant also accepts the profile commands
 [documented here](proposals/LORA_OTA_BENCH_fr.md#commandes-aprs-authentifiées--premier-essai-radio).
 
+## Burst transmission test (`TEST=`) — 26 December 2026
+
+To find out whether a station disturbs other equipment on its site. Signed
+commands, accepted over LoRa only:
+
+| Command | Effect |
+|---|---|
+| `TEST=BURST` | 5 s bursts, 10 s silences, 30 s in total |
+| `TEST=BURST,<on>,<off>,<total>` | Same bursts with these durations in seconds; total of 180 s at most |
+| `TEST=STOP` | Stops at once |
+| `TEST=?` | State, time left and number of frames sent |
+
+- **Transmission:** usual frequency, SF, bandwidth and power. The 48-byte
+  frames hold the callsign, the tactical name and a number; no station decodes
+  their type `3C FF 7C`, so they are neither relayed nor sent to APRS-IS. A
+  burst does not wait for a free channel.
+- **Silences:** the station listens and accepts `TEST=STOP`, `TEST=?`, `TX=`
+  and `RESTART`. Any other signed command gets the state of the test and is
+  not executed. A whole silence follows each answer. The shortest silence
+  depends on the SF: twice the duration of a command, plus one second.
+- **End:** the station stops by itself after the total time. Nothing is
+  stored, so a restart does not resume the test.
+- **Service:** relaying, beacons and gateway traffic are suspended, then
+  resumed.
+- **Refused:** during an OTA update, in eco mode, with TX off. LoRa OTA is
+  refused during the test.
+
 ## Local diagnostics and digi role - 8 December 2026 correction
 
 On the OTA branch, local RF messages are processed even with digipeating
