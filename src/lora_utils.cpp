@@ -33,6 +33,7 @@
 #include "lora_frame_type.h"
 #include "AprsCompress.h"
 #include "rf_ota.h"
+#include "rf_test.h"
 #include "rf_route.h"
 #include "telemetry_utils.h"
 #include "display.h"
@@ -874,7 +875,24 @@ namespace LoRa_Utils {
         return result==RADIOLIB_ERR_NONE;
     }
 
+    // Transmission test (see rf_test_engine.h): frames follow one another
+    // without waiting for a free channel.
+    bool sendTestFrame(const uint8_t* frame, size_t size) {
+        if (!Config.loramodule.txActive || otaFastProfile) return false;
+        changeFreqTx();
+        const int state = radio.transmit(const_cast<uint8_t*>(frame), size);
+        if (state != RADIOLIB_ERR_NONE) Serial.printf("[LORA] Test frame transmit error %d\n", state);
+        changeFreqRx();
+        operationDone = false;
+        transmitFlag = false;
+        radio.startReceive();
+        return state == RADIOLIB_ERR_NONE;
+    }
+
     String packetFromRadio(uint8_t* data, size_t length) {
+        // No firmware transfer may start during a transmission test.
+        if (RF_TEST::busy() && length >= 3 && data[0] == 0x3c && data[1] == 0xff &&
+            (data[2] == 0x7d || data[2] == 0x7e)) return "";
         if (RF_OTA::bridgeActive() &&
             RF_OTA::bridgeFrame(data,length,radio.getRSSI(),radio.getSNR(),radio.getFrequencyError())) return "";
         if (RF_ROUTE::handle(data,length)) return "";

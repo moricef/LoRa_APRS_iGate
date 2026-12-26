@@ -71,6 +71,7 @@ ___________________________________________________________________*/
 #include "rf_ota.h"
 #include "rf_route.h"
 #include "remote_config.h"
+#include "rf_test.h"
 #ifdef HAS_A7670
     #include "A7670_utils.h"
 #endif
@@ -170,6 +171,7 @@ void loop() {
         networkManager->loop();
 
         if (isUpdatingOTA) {
+            RF_TEST::stop("firmware update");
             ElegantOTA.loop();
             return; // Don't process IGate and Digi during OTA update
         }
@@ -180,6 +182,11 @@ void loop() {
             const String controlPacket=LoRa_Utils::receivePacket();
             if(!RF_OTA::handleAprsControl(controlPacket))RF_OTA::forwardRendezvousControl(controlPacket);
             RF_OTA::tick();RF_ROUTE::tick();
+            return;
+        }
+
+        if (RF_TEST::busy()) {      // no beacon, relay nor gateway traffic during a transmission test
+            RF_TEST::loop();
             return;
         }
 

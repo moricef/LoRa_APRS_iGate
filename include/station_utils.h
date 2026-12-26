@@ -59,6 +59,7 @@ namespace STATION_Utils {
     bool claimPacketDestination(const String& station, const String& information,
                                 uint8_t destination, const String& aprsDestination);
     void processOutputPacketBufferUltraEcoMode();
+    bool outputPacketBufferEmpty();
     void processOutputPacketBuffer();
     // eligibleForRxt defaults to false: RXT must only ever be attached to a
     // packet that is genuinely relaying a frame just received by this

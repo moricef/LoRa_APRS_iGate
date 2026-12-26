@@ -23,6 +23,7 @@
 #include "lora_utils.h"
 #include "remote_auth.h"
 #include "remote_config.h"
+#include "rf_test.h"
 #ifdef ENABLE_RF_OTA
 #include "remote_signing_key.h"
 #endif
@@ -93,6 +94,17 @@ namespace QUERY_Utils {
                                           queryQuestion.startsWith("?RESTART");
         if (answer != "") {
             // Authentication failure response already selected above.
+        } else if (queryQuestion.startsWith("?TEST=")) {
+            // Transmission test: signed, over LoRa only.
+            if (!authenticatedCommand || queryFromAPRSIS) {
+                if (station == Config.remoteManagement.authController || STATION_Utils::isManager(station))
+                    answer = "AUTH REQUIRED";
+            } else {
+                answer = RF_TEST::process(effectiveQuery.substring(6));
+            }
+        } else if (authenticatedCommand && RF_TEST::busy() &&
+                   !queryQuestion.startsWith("?TX=") && queryQuestion != "?RESTART") {
+            answer = RF_TEST::status();         // not executed: send it again after the test
         } else if (queryQuestion == "?RXT=ON" || queryQuestion == "?RXT=OFF" || queryQuestion == "?RXT=?") {
             // RXT control has no unsigned legacy form, even without a key.
             if (!authenticatedCommand) {

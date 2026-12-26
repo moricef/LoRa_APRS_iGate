@@ -321,6 +321,8 @@ namespace STATION_Utils {
         }
     }
 
+    bool outputPacketBufferEmpty() { return outputPacketBuffer.empty(); }
+
     void processOutputPacketBufferUltraEcoMode() {
         size_t currentIndex = 0;
         while (currentIndex < outputPacketBuffer.size()) {                  // this sends all packets from output buffer

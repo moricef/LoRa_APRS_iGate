@@ -40,3 +40,4 @@ installer/*.bin
 
 # Local investigations, handoff notes and unrelated machine diagnostics
 /docs/local/
+/test/rf_test_host/rf_test_test

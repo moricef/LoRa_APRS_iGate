@@ -15,6 +15,7 @@
 #include "configuration.h"
 #include "remote_auth.h"
 #include "remote_config.h"
+#include "rf_test.h"
 #include "lora_utils.h"
 #include "flash_store.h"
 #include "profile_lease.h"
@@ -277,7 +278,7 @@ bool bridgeOn=false;int bridgeIndex=-1;uint32_t bridgeLast=0;
 RadioProfile bridgeProfiles[2]={{434100000,125000,12,5,2},{434500000,500000,7,5,2}};
 constexpr uint32_t BRIDGE_IDLE_MS=300000;
 bool nodeTransferActive() {
-    return armed||pending||profile.mode!=ProfileLease::NORMAL||session.state!=IDLE||pages.state!=IDLE||depotPages.state!=IDLE||RF_ROUTE::busy();
+    return armed||pending||profile.mode!=ProfileLease::NORMAL||session.state!=IDLE||pages.state!=IDLE||depotPages.state!=IDLE||RF_ROUTE::busy()||RF_TEST::busy();
 }
 bool canWatch() {
     auto rx=LoRa_Utils::otaServiceProfile();
