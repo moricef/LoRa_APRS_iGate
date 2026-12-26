@@ -23,6 +23,7 @@
 #include "station_utils.h"
 #include "window_flash_store.h"
 #include "serve_source.h"
+#include "group_transfer.h"
 #include "serve_engine.h"
 #include "serve_reports.h"
 #include "delta_apply.h"
@@ -55,6 +56,7 @@ char rendezvousRecipient[9]{};
 constexpr uint8_t RADIO_STATE=32,RENDEZVOUS=33,MAINTAIN=34,RELEASE=35;
 static_assert(RETURN_NORMAL==labota::SERVED_RETURN_NORMAL,"served RETURN_NORMAL code");
 labota::ServeSource serveSource;
+labota::GroupTransfer groupTransfer;
 // This station serving its own running image to a neighbour (SERVE, signed
 // by the controller in this station's session).
 constexpr uint8_t SERVE=37,SERVE_STATUS=38,SERVE_STOP=39,RESTART=40,DEPOT_SELECT=41,DEPOT_STATUS=42;
@@ -631,7 +633,7 @@ void reply(const uint8_t* request,Status result) {
 }
 void cancel() {
     reports={};
-    session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();server.stop();
+    session.cancel();armed=false;memset(nonce,0,8);serveSource.clear();groupTransfer.clear();server.stop();
     sessionManifestReady=false;deltaApply.stop();
     pages.suspend(); // retain the durable checkpoint for a fresh authenticated session
     depotPages.suspend();win=&pages;
@@ -1044,6 +1046,15 @@ bool handle(const uint8_t* f,size_t n) {
     if(server.active() && f[4]==labota::ServeEngine::ACK_OP && !memcmp(f+19,server.target,8)) {
         server.reply(f,n);return true; // the target answering what this station serves
     }
+    // One transmission for several stations: no key of ours and no reply. The
+    // controller asks each station for its page bitmap in its own session.
+    if(armed && !pending && groupTransfer.accepts(f,n,peer)) {
+        lastPacket=millis();profile.activity(lastPacket);
+        const uint32_t at=get32(f+13);
+        if(f[4]==labota::GROUP_DATA)groupTransfer.data(*win,at,f+35,body);
+        else groupTransfer.repair(*win,at,f+35,body);
+        return true;
+    }
     // Data from the station named by SERVE_SOURCE carries no key of ours.
     const bool served=armed && address(f+27,Config.callsign) && serveSource.accepts(f,n,nonce);
     if(!served) {
@@ -1238,7 +1249,12 @@ bool handle(const uint8_t* f,size_t n) {
         result=offset || win->state==IDLE || !win->manifest.size?ORDER:
             serveSource.set(f+35,body)?labota::OK:FORMAT;
     }
+    else if(op==labota::GROUP_JOIN) {
+        // Signed by the controller, after the signed manifest of this session.
+        result=offset || win->state!=RECEIVING?ORDER:groupTransfer.join(f+35,body)?labota::OK:FORMAT;
+    }
     else if(op==WINDOW_START) {
+        groupTransfer.clear();
         serveSource.clear(); // a new manifest needs a new serving authorisation
         if(offset || session.state!=IDLE)result=ORDER;
         else if((result=signedWindowStart(f+35,body))==labota::OK)result=win->start(f+35,body);
