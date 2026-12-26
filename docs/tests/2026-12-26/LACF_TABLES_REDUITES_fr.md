@@ -71,7 +71,23 @@ l’inverse.
 sans redémarrage. Les deux cartes ont ensuite retrouvé l’OTA2.9 et leurs
 réglages d’origine.
 
+## Réception séparée de l’émission
+
+Une station reçoit maintenant LACF quel que soit `lora.txFormat`, qui ne
+choisit plus que le format de ses propres trames. Une trame LACF est toujours
+relayée en LACF. Le codec démarre avec la station et réserve 20 Ko de pile.
+
+Second essai, mêmes cartes et même profil : l’une émet en LACF, l’autre reste
+en texte avec le relais actif, puis l’inverse.
+
+| Contrôle | BALEST en texte | GENATX en texte |
+|---|---|---|
+| Position et message LACF reçus | Oui | Oui |
+| Relais en LACF, réentendu par l’émetteur | Oui | Oui |
+| Statut propre émis en texte et reçu | Oui | Oui |
+| Réponse en texte reçue par F4MLV-2 (OTA2.8) | Oui | Oui |
+
 ## Limites
 
-Une seule passe par cas, à courte distance. La QRP Labs, la réception par un
+Une seule passe par cas et par essai, à courte distance. La QRP Labs, la réception par un
 autre logiciel LACF et le fonctionnement prolongé n’ont pas été essayés.

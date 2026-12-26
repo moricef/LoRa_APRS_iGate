@@ -40,9 +40,12 @@ namespace LACF {
     // Validate origin addresses. Noncanonical WIDE spellings travel as literal elements.
     bool pathAllowed(const std::string& tnc2);
 
-    // A digipeater in test mode preserves the received wire format.
+    // Every station receives LACF; lora.txFormat only selects what it originates.
+    // A LACF frame is always relayed as LACF, and a station that originates LACF
+    // relays the other frames in the format it received.
     inline int transmitFormat(int configured, const NATIVE_APRS::RxtState* received) {
-        if (configured != 3 || !received || !received->lacfFrame.empty()) return configured;
+        if (received && !received->lacfFrame.empty()) return 3;
+        if (configured != 3 || !received) return configured;
         return received->native ? 1 : 0;
     }
 

@@ -143,6 +143,10 @@ int main(int argc, char** argv) {
     CHECK(LACF::transmitFormat(3, &snapshot) == 1, "draft 0", "");
     snapshot.lacfFrame = f;
     CHECK(LACF::transmitFormat(3, &snapshot) == 3, "relais 03", "");
+    for (int configured = 0; configured < 3; configured++) {
+        CHECK(LACF::transmitFormat(configured, &snapshot) == 3, "relais 03, station en texte ou natif", "");
+        CHECK(LACF::transmitFormat(configured, nullptr) == configured, "emission propre", "");
+    }
     uint8_t cap[4];
     CHECK(LACF::capability(5, 12, 125000, 5, -9, 434855000, cap) &&
           LACF::hex(cap, 4) == "a0746e30", "annonce de capacites", "");

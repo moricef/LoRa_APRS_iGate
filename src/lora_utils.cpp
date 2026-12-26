@@ -413,7 +413,7 @@ namespace LoRa_Utils {
     }
 
     void setup() {
-        if (Config.loramodule.txFormat == 3 && !LACF::start()) Utils::println("[LACF] Codec not started, LACF frames will be refused");
+        if (!LACF::start()) Utils::println("[LACF] Codec not started, LACF frames will be refused");
         #if defined (LIGHTGATEWAY_1_0) || defined(LIGHTGATEWAY_PLUS_1_0)
             pinMode(RADIO_VCC_PIN,OUTPUT);
             digitalWrite(RADIO_VCC_PIN,HIGH);
@@ -1015,9 +1015,8 @@ namespace LoRa_Utils {
         if (RF_ROUTE::requiresRelay() && length>=3 && !memcmp(data,"\x3c\xff\x7e",3) &&
             !RF_OTA::servedFrame(data,length)) return "";
         if (RF_OTA::handle(data,length)) return "";
-        // LACF v2 owns all four kinds; incompatible draft-0 frames must not bypass its validation.
-        // start() does nothing once the codec runs; the format can change without a restart.
-        if (Config.loramodule.txFormat == 3 && LACF::isFrame(data, length) && LACF::start()) {
+        // Received whatever lora.txFormat says. start() does nothing once the codec runs.
+        if (LACF::isFrame(data, length) && LACF::start()) {
             std::string tnc2;
             std::vector<NATIVE_APRS::RxtTuple> rxt;
             LACF::Info info;
