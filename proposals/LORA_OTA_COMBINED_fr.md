@@ -1,6 +1,6 @@
 ---
 title: "Mises à jour du firmware par LoRa : une approche combinée"
-subtitle: "Proposition du 7 novembre 2026, état au 25 décembre 2026 (OTA2.6 publiée, avec mise à jour différentielle)"
+subtitle: "Proposition du 7 novembre 2026, état au 26 décembre 2026 (OTA2.6 publiée, avec mise à jour différentielle)"
 lang: fr-FR
 geometry: margin=2cm
 ---
@@ -21,7 +21,8 @@ l’opérateur. La
 OTA2.6, installe aussi un correctif signé, créé et envoyé par Graywolf :
 essais avec une [Heltec V3.2 en direct](../tests/2026-12-25/DELTA_APPLICATION_fr.md)
 et une [TTGO en table P2 par un relais](../tests/2026-12-25/DELTA_RELAIS_fr.md).
-Les campagnes automatiques restent à l’état de projet.
+Les campagnes pilotées par Graywolf et l’envoi groupé d’une image sont dans les
+versions de développement du 26 décembre.
 
 P2 reste expérimentale. Le mécanisme actuel de mise à jour par radio ne peut
 pas modifier la table de partitions : les sites conservent donc leur table
@@ -73,6 +74,13 @@ installée jusqu’au prochain flash sur place.
   correctif a aussi été installé sur cette TTGO à travers deux relais, après
   des corrections dans Graywolf postérieures à la pré-version `rxt-74212ff9`.
   Voir le [compte rendu](../tests/2026-12-26/DELTA_CHAINE_fr.md).
+- **Campagnes et envoi groupé.** Graywolf met plusieurs stations à jour l’une
+  après l’autre : accord de chaque station, créneau horaire facultatif, arrêt à
+  la première erreur, pause possible, confirmation et retour arrière inchangés.
+  Il peut aussi envoyer une image complète une seule fois à un groupe de deux à
+  quatre stations en liaison directe, avec réparation des pertes par parité
+  (firmware OTA2.8). Essai par radio avec deux stations : voir le
+  [compte rendu](../tests/2026-12-26/DIFFUSION_GROUPE_fr.md).
 - **Vérification de la base du différentiel.** Graywolf compare le SHA-256 de
   la base signée à celui de l’image en cours, renvoyé par le `HELLO`
   authentifié. Sur le banc, à travers un relais, une base différente a été
@@ -115,7 +123,7 @@ fonctionnement sur un canal APRS chargé.
 | Contenu | Différentiel (detools/bsdiff, puis xz avec un dictionnaire de 8 Ko) pour l’application ; codec et modèle envoyés entiers ; pages compressées en repli pour une image complète | Tailles des différentiels mesurées sur de vrais builds ; jamais exécuté sur une carte |
 | Organisation du firmware | Application, modèle et codec dans des partitions séparées, chacune en deux copies A et B | À convenir |
 | Autorisation | Paquets signés par l’opérateur ; changements de profil demandés uniquement par des distributeurs autorisés | Manifeste signé (Ed25519, deux emplacements de clé par station, clés modifiables localement seulement) validé sur le banc ; le renouvellement des clés par radio et le refus de versions plus anciennes restent à traiter |
-| Plusieurs stations à la fois | Diffusion avec correction d’erreurs directe, à côté du transfert acquitté | Plus tard |
+| Plusieurs stations à la fois | Diffusion avec réparation par parité, à côté du transfert acquitté | Essayée sur banc avec deux stations |
 
 ### Tailles de correctifs mesurées
 
@@ -166,7 +174,11 @@ Le transfert de l’image, vérification comprise, a pris 26 min 27 s, contre
 121 blocs retransmis. Ces essais ne permettent pas d’isoler le coût des
 rapports.
 
-**Automatique (proposée).** Un iGate alimenté par MQTT ou Wi-Fi reçoit un
+**Depuis Graywolf.** Disponible dans les versions de développement du
+26 décembre (voir plus haut). Le profil de transfert de chaque station est celui
+de ses réglages.
+
+**Sur un iGate seul (idée, hors du chantier actuel).** Un iGate alimenté par MQTT ou Wi-Fi reçoit un
 paquet signé et une campagne : stations, créneaux horaires et seuils de SNR
 tirés des tuples RXT et de la table des voisins (SF7, SF9 ou SF10 selon la
 liaison). Il procède seul et rend compte.
@@ -272,15 +284,15 @@ aucun firmware.
 
 ## Travail restant, dans l’ordre proposé
 
-1. Trouver pourquoi un relais de la chaîne laisse passer certaines réponses
-   sans les retransmettre. Essayer le correctif sur une QRP Labs et en
+1. Essayer le correctif sur une QRP Labs et en
    conditions réelles. Trancher sur P2 pour les TTGO : c’est la condition pour
    y stocker un correctif, et l’emplacement d’application y est plus petit. Sur
    les cartes de 8 Mo, le correctif va dans le dépôt d’images, sans P2.
 2. Mesurer la réception des rapports et la disponibilité de l’APRS sur d’autres
    profils et en conditions réelles.
-3. Ajouter la diffusion avec correction d’erreurs directe et les campagnes
-   automatiques.
+3. Essayer l’envoi groupé avec trois ou quatre stations et en conditions
+   réelles.
+4. Choisir le SF d’une campagne d’après le SNR des tuples RXT.
 
 ## Points ouverts
 
