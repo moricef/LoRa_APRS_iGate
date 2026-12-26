@@ -12,14 +12,16 @@ ordre ou d'elle-même, et suspend son service APRS pendant l'essai.
 - BALEST (F4MLV-16) : TTGO LoRa32 v2.1 en table P2, `4.0.2RXT-OTA2.9-dev-P2`.
 - Firmware `2091837` pour l'essai complet, `162ad9b` pour les suivants.
 - Profil : 433,775 MHz, 125 kHz, SF12, 20 dBm.
-- Commandes signées par un programme de banc, et non depuis la fenêtre de
-  Graywolf. Les trames émises sont constatées par la console de l'autre carte.
+- Commandes signées par un programme de banc, sauf mention contraire. Les trames émises sont constatées par la console de l'autre carte.
 
 ## Résultats
 
 | Cas | Émetteur | Résultat |
 |---|---|---|
 | Essai complet, `TEST=BURST`, aucune commande ensuite | GENATX | 2 rafales de 2 trames, arrêt seul au bout de 30 s |
+| Essai complet lancé depuis le panneau de Graywolf | GENATX | 2 rafales de 5 s séparées de 10 s, vues sur 433,775 MHz avec un récepteur SDR |
+| `TEST=STOP` lancé depuis le panneau, Graywolf `5bf4d4c7` | GENATX | **Échec** : reçu au troisième envoi, après la fin de l'essai |
+| `TEST=STOP` envoyé juste avant une rafale, répété 22,5 s après | GENATX | Premier envoi perdu, arrêt à la répétition, 32 s après le premier envoi |
 | `CFG=` pendant un silence | BALEST | Non exécutée, réponse `TEST ON LEFT=110 FRAMES=2` |
 | `TEST=STOP` pendant un silence | BALEST | Arrêt au premier ordre, réponse reçue 9 s après l'envoi |
 | Commandes envoyées avec un relais dans le chemin | BALEST | Démarrage et arrêt confirmés ; copie relayée du démarrage non réexécutée |
@@ -29,15 +31,22 @@ ordre ou d'elle-même, et suspend son service APRS pendant l'essai.
 Aucune trame d'essai n'a été décodée ni relayée : l'autre carte les écarte
 comme type inconnu.
 
-## Défaut trouvé et corrigé
+## Défauts trouvés et corrigés
 
 Avec le firmware `2091837`, un `TEST=STOP` envoyé juste après une réponse a
 été perdu : la carte comptait sa propre réponse dans la durée du silence. Un
 silence complet suit désormais chaque réponse (`162ad9b`).
 
+Un ordre commencé moins de 0,7 s environ avant une rafale est perdu : la
+carte ne reconnaît une trame qu'après son en-tête. Graywolf répétait ses
+messages toutes les 30 s environ, soit deux cycles de 15 s, et la répétition
+retombait sur une rafale. Graywolf `03b27b54` répète `TEST=STOP` après un
+cycle et demi. L'arrêt depuis le panneau n'a pas été rejoué avec cette version.
+
 ## Limites
 
 - BALEST entend F4MLV-2 en direct. L'essai avec relais ne montre donc pas une
   station joignable uniquement par un relais.
-- Le spectre émis n'a pas été mesuré.
+- Les émissions hors de la bande de 125 kHz et les harmoniques n'ont pas été
+  mesurées.
 - Aucun essai sur QRP Labs, ni à 1 W.
