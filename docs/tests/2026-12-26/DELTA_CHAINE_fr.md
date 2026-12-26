@@ -50,10 +50,32 @@ qu’en simulation.
 
 ## Limites
 
-- La raison pour laquelle F4MLV-10 n’a pas relayé certaines réponses de BALEST
-  n’est pas établie.
+- Voir le complément ci-dessous pour les réponses que F4MLV-10 n’a pas
+  relayées.
 - Le test sur simulateur passe avec une ou deux réponses perdues après le
   redémarrage, pas davantage.
 - Toutes les stations étaient proches : l’essai ne mesure pas la portée.
 - Un relais en mode éco ignore les commandes OTA. F4MLV-10 en a été sortie
   avant l’essai.
+
+## Complément : réponses non relayées et passages 5 et 6
+
+Les journaux des cinq premiers transferts montrent deux cas distincts.
+
+- **Clôture.** BALEST émettait sa balise en retard environ 10 ms après sa
+  réponse, pendant que F4MLV-10 la relayait. Depuis l’OTA2.7, une station
+  retient ses propres trames pendant que les relais répètent sa réponse.
+- **Réponse tardive.** F4MLV-10 a perdu 5 des 14 réponses que BALEST envoyait
+  après 2 à 4 secondes de calcul, et aucune des 37 réponses immédiates, hors
+  clôtures. Une autre trame a pu occuper son récepteur entre-temps ; ce point
+  n’est pas démontré. Depuis l’OTA2.8, la station calcule l’empreinte de son
+  image au démarrage et répond sans attendre.
+
+| Passage | Firmware de F4MLV-10 | Graywolf | Correctif | Résultat |
+|---|---|---|---|---|
+| 5. OTA2.6 → OTA2.7 | OTA2.7 | antérieur à `4af51535` | 89 293 octets | Pas de confirmation, retour automatique à l’OTA2.6 |
+| 6. OTA2.6 → OTA2.8 | OTA2.7 | `4af51535` | 118 197 octets | Installé et confirmé 123 secondes après l’ordre d’activation, puis vérifié |
+
+Au passage 5, la réponse à l’activation s’est perdue et Graywolf l’a redemandée
+trois fois, pendant 135 des 180 secondes disponibles. Il appelle maintenant la
+station redémarrée dès la première absence de réponse.

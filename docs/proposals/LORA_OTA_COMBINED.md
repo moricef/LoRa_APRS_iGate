@@ -20,7 +20,8 @@ OTA2.6, also installs a signed patch created and sent by Graywolf. Tests,
 reported in French: a
 [Heltec V3.2 directly](../tests/2026-12-25/DELTA_APPLICATION_fr.md) and a
 [TTGO with table P2 through a relay](../tests/2026-12-25/DELTA_RELAIS_fr.md).
-Automatic campaigns remain planned.
+Campaigns run by Graywolf and the shared transfer of one image are in the
+development versions of 26 December.
 
 P2 stays experimental. The current radio update mechanism cannot change the
 partition table, so sites will keep their installed layout until the next
@@ -66,6 +67,13 @@ local reflash.
   Heltec V3.2 directly and on a TTGO with table P2 through a relay. See the
   [results](../tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md) (in French). 8 MB
   boards need no P2 table; a TTGO does.
+- **Campaigns and shared transfer.** Graywolf updates several stations one after
+  the other: consent of each station, optional time window, stop at the first
+  error, pause, and unchanged confirmation and rollback. It can also send a
+  complete image once to a group of two to four stations it hears directly,
+  repairing losses with parity frames (firmware OTA2.8). Tried over radio with
+  two stations, reported in French:
+  [shared transfer](../tests/2026-12-26/DIFFUSION_GROUPE_fr.md).
 - **Delta base check.** Graywolf compares the signed base SHA-256 with the
   running image reported by the authenticated `HELLO`. On the bench, through
   a relay, a different base was refused and the matching base was verified.
@@ -109,7 +117,7 @@ transfers, multiple relays, range and operation on a busy APRS channel untested.
 | Payload | Delta (detools/bsdiff, then xz with an 8 KB dictionary) for the application; codec and model sent whole; compressed pages as the fallback for a complete image | Delta sizes measured on real builds; not run on a board |
 | Firmware layout | Application, model and codec in separate partitions, each with an A and a B copy | To be agreed |
 | Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | Signed manifest (Ed25519, two station key slots, local key changes only) validated on the bench; key renewal over radio and refusal of older versions remain open |
-| Several stations at once | Broadcast with forward error correction, beside the acknowledged transfer | Later |
+| Several stations at once | Broadcast with parity repair, beside the acknowledged transfer | Tested on the bench with two stations |
 
 ### Measured patch sizes
 
@@ -158,7 +166,10 @@ Image transfer through verification took 26 min 27 s compared with 22 min
 52 s on 13 December using the same profiles. The later run included 121
 retransmitted blocks. These runs cannot isolate the cost of reporting.
 
-**Automatic (proposed).** An iGate fed by MQTT or Wi-Fi receives a signed package and a
+**From Graywolf.** Available in the development versions of 26 December (see
+above). Each station uses the transfer profile of its own settings.
+
+**On an iGate alone (proposed).** An iGate fed by MQTT or Wi-Fi receives a signed package and a
 campaign: stations, time windows, and SNR thresholds taken from RXT tuples and
 the neighbour table (SF7, SF9 or SF10 depending on the link). It proceeds on
 its own and reports.
@@ -254,14 +265,15 @@ file and the image read back over USB. The check sent no firmware.
 
 ## Remaining work, in the proposed order
 
-1. Find why a relay of the chain does not repeat some answers. Test the patch
-   on a QRP Labs board and in the field.
+1. Test the patch on a QRP Labs board and in the field.
    Decide on P2 for the TTGO: storing a patch there requires it, and its
    application slot is smaller. On 8 MB boards the patch goes into the image
    depot, without P2.
 2. Measure report delivery and APRS availability on other profiles and
    under field conditions.
-3. Add broadcast with forward error correction and automatic campaigns.
+3. Try the shared transfer with three or four stations and in the field.
+4. Choose the SF of a campaign from the SNR of RXT tuples, and run a campaign
+   from an iGate alone over MQTT or Wi-Fi.
 
 ## Open points
 
