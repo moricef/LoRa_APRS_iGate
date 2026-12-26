@@ -26,7 +26,7 @@ P2 stays experimental. The current radio update mechanism cannot change the
 partition table, so sites will keep their installed layout until the next
 local reflash.
 
-## Implemented by 25 December 2026
+## Implemented by 26 December 2026
 
 - **Served updates.** Graywolf's **Served by** option lets the operator select
   a station to serve its running image to a direct neighbour of the same
@@ -74,7 +74,10 @@ local reflash.
 - **Additional command features.** Signed restart is available. The
   [Graywolf pre-release](https://github.com/moricef/graywolf/releases/tag/rxt-af58bd56)
   persists command counters per key and can resynchronise with stations
-  running the [13 December firmware](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.3-20261213).
+  running the [13 December firmware](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.3-20261213). On 26 December, a patch was also
+  installed on that TTGO through two relays, after fixes in Graywolf made since
+  pre-release `rxt-74212ff9`. See the
+  [results](../tests/2026-12-26/DELTA_CHAINE_fr.md) (in French).
 
 Served transfers currently require a direct RF link between the serving
 station and the target. The original controller-to-target transfer still
@@ -251,7 +254,8 @@ file and the image read back over USB. The check sent no firmware.
 
 ## Remaining work, in the proposed order
 
-1. Test the patch on a QRP Labs board, through several relays and in the field.
+1. Find why a relay of the chain does not repeat some answers. Test the patch
+   on a QRP Labs board and in the field.
    Decide on P2 for the TTGO: storing a patch there requires it, and its
    application slot is smaller. On 8 MB boards the patch goes into the image
    depot, without P2.

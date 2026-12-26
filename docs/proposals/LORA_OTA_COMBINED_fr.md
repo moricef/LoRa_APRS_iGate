@@ -27,7 +27,7 @@ P2 reste expérimentale. Le mécanisme actuel de mise à jour par radio ne peut
 pas modifier la table de partitions : les sites conservent donc leur table
 installée jusqu’au prochain flash sur place.
 
-## Réalisé au 25 décembre 2026
+## Réalisé au 26 décembre 2026
 
 - **Mises à jour servies par une station.** L’option **Served by** de Graywolf
   permet à l’opérateur de choisir une station qui sert l’image qu’elle exécute
@@ -69,7 +69,10 @@ installée jusqu’au prochain flash sur place.
   installée ainsi depuis la fenêtre de Graywolf, sur une Heltec V3.2 en direct
   et sur une TTGO en table P2 à travers un relais. Voir le
   [compte rendu](../tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md). Les cartes de
-  8 Mo n’ont pas besoin de la table P2, la TTGO si.
+  8 Mo n’ont pas besoin de la table P2, la TTGO si. Le 26 décembre, un
+  correctif a aussi été installé sur cette TTGO à travers deux relais, après
+  des corrections dans Graywolf postérieures à la pré-version `rxt-74212ff9`.
+  Voir le [compte rendu](../tests/2026-12-26/DELTA_CHAINE_fr.md).
 - **Vérification de la base du différentiel.** Graywolf compare le SHA-256 de
   la base signée à celui de l’image en cours, renvoyé par le `HELLO`
   authentifié. Sur le banc, à travers un relais, une base différente a été
@@ -269,7 +272,8 @@ aucun firmware.
 
 ## Travail restant, dans l’ordre proposé
 
-1. Essayer le correctif sur une QRP Labs, à travers plusieurs relais et en
+1. Trouver pourquoi un relais de la chaîne laisse passer certaines réponses
+   sans les retransmettre. Essayer le correctif sur une QRP Labs et en
    conditions réelles. Trancher sur P2 pour les TTGO : c’est la condition pour
    y stocker un correctif, et l’emplacement d’application y est plus petit. Sur
    les cartes de 8 Mo, le correctif va dans le dépôt d’images, sans P2.
