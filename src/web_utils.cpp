@@ -17,6 +17,7 @@
  */
 
 #include <ArduinoJson.h>
+#include "json_text.h"
 #include "network_manager.h"
 #include "configuration.h"
 #include "rf_ota.h"
@@ -204,7 +205,7 @@ namespace WEB_Utils {
         data["otaSigning"]["supported"] = false;
 #endif
         String responseBody;
-        serializeJson(data, responseBody);
+        JSON_TEXT::serialize(data, responseBody);
         request->send(200, "application/json", responseBody);
     }
 
@@ -221,7 +222,7 @@ namespace WEB_Utils {
 
         String buffer;
 
-        serializeJson(data, buffer);
+        JSON_TEXT::serialize(data, buffer);
 
         request->send(200, "application/json", buffer);
     }
@@ -255,7 +256,7 @@ namespace WEB_Utils {
         }
 
         String buffer;
-        serializeJson(data, buffer);
+        JSON_TEXT::serialize(data, buffer);
         request->send(200, "application/json", buffer);
     }
 
@@ -302,7 +303,7 @@ namespace WEB_Utils {
         }
 
         String buffer;
-        serializeJson(data, buffer);
+        JSON_TEXT::serialize(data, buffer);
         request->send(200, "application/json", buffer);
     }
 

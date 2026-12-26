@@ -4,6 +4,7 @@
  */
 
 #include <ArduinoJson.h>
+#include "json_text.h"
 #include <ESPAsyncWebServer.h>
 #include <esp_system.h>
 #include <mbedtls/base64.h>
@@ -246,7 +247,7 @@ String buildHello(uint32_t sequenceAtOpen) {
     document["capabilities"]["max_record_bytes"] = MAX_RECORD_BYTES;
 
     String output;
-    serializeJson(document, output);
+    JSON_TEXT::serialize(document, output);
     output += '\n';
     return output;
 }
@@ -263,7 +264,7 @@ String buildHeartbeat() {
     document["time_synchronized"] = NTP_Utils::isSynchronized();
 
     String output;
-    serializeJson(document, output);
+    JSON_TEXT::serialize(document, output);
     output += '\n';
     return output;
 }
@@ -285,7 +286,7 @@ String buildGap(const String& requestedAfter,
     document["reason"] = reason;
 
     String output;
-    serializeJson(document, output);
+    JSON_TEXT::serialize(document, output);
     output += '\n';
     return output;
 }
@@ -505,7 +506,7 @@ void recordRx(const String& rfPacket,
     }
 
     String line;
-    serializeJson(document, line);
+    JSON_TEXT::serialize(document, line);
     line += '\n';
     if (line.length() > MAX_RECORD_BYTES) return;
 
