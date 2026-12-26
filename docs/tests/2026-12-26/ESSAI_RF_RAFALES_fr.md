@@ -23,6 +23,7 @@ ordre ou d'elle-même, et suspend son service APRS pendant l'essai.
 | `TEST=STOP` lancé depuis le panneau, Graywolf `5bf4d4c7` | GENATX | **Échec** : reçu au troisième envoi, après la fin de l'essai |
 | `TEST=STOP` envoyé juste avant une rafale, répété 22,5 s après | GENATX | Premier envoi perdu, arrêt à la répétition, 32 s après le premier envoi |
 | `TEST=STOP` lancé depuis le panneau, Graywolf `03b27b54` | GENATX | Arrêt au premier envoi, réponse reçue 20 s après, un relais ayant occupé le canal |
+| Démarrage et `TEST=STOP` avec les builds `4.0.2RXT-OTA2.9` et `4.0.2RXT-OTA2.9-P2` | GENATX, BALEST | Arrêt au premier ordre sur les deux cartes |
 | `CFG=` pendant un silence | BALEST | Non exécutée, réponse `TEST ON LEFT=110 FRAMES=2` |
 | `TEST=STOP` pendant un silence | BALEST | Arrêt au premier ordre, réponse reçue 9 s après l'envoi |
 | Commandes envoyées avec un relais dans le chemin | BALEST | Démarrage et arrêt confirmés ; copie relayée du démarrage non réexécutée |
