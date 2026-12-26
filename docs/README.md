@@ -7,7 +7,7 @@ documents déplacés contiennent un lien vers leur nouvel emplacement.
 
 ## Essais expérimentaux LACF
 
-- 26 décembre 2026 — [Tables LACF réduites et réunion avec l’OTA2.9, contrôles sur ordinateur et compilation](tests/2026-12-26/LACF_TABLES_REDUITES_fr.md).
+- 26 décembre 2026 — [Tables LACF réduites et réunion avec l’OTA2.9, contrôles sur ordinateur et essai radio](tests/2026-12-26/LACF_TABLES_REDUITES_fr.md).
 
 - 15 décembre 2026 — [LACF 3.0.0-dev.2, deux relais, durées en SF12, interfaces de l’iGate et T-Deck physique](tests/2026-12-15/LACF_3_RF_fr.md) · [English](tests/2026-12-15/LACF_3_RF.md).
 
