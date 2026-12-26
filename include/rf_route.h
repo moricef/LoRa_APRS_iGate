@@ -9,6 +9,9 @@ void recoverConfiguration();
 void begin();
 void tick();
 bool busy();
+// Own APRS frames wait while the relays repeat the answer that ended a session.
+void holdService();
+bool serviceHeld();
 void stopTransfer();
 bool handle(const uint8_t*,size_t);
 bool requiresRelay();
@@ -36,6 +39,8 @@ inline void recoverConfiguration() {}
 inline void begin() {}
 inline void tick() {}
 inline bool busy() {return false;}
+inline void holdService() {}
+inline bool serviceHeld() {return false;}
 inline void stopTransfer() {}
 inline bool handle(const uint8_t*,size_t) {return false;}
 inline bool requiresRelay() {return false;}

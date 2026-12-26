@@ -19,6 +19,7 @@
 #include "route_frame.h"
 #include "page_cache.h"
 #include "relay_diagnostics.h"
+#include "service_hold.h"
 extern Configuration Config;
 namespace {
 constexpr uint8_t ROLE_OFF=0,ROLE_RELAY=1,ROLE_TARGET=2;
@@ -26,6 +27,7 @@ uint8_t role=ROLE_OFF,key[32]{};char controller[9]{},target[9]{},via[9]{};
 // Neighbours of a relay in a chain: the hop it listens to on the way down
 // and the hop it forwards to. A single relay has the controller and the target.
 char previousHop[9]{},nextHop[9]{};
+labota::ServiceHold hold;
 std::atomic<bool> paused{false};std::atomic<int> reportedProfile{0};
 std::atomic<bool> active{false};std::atomic<uint32_t> rebootAt{0};
 uint32_t started=0,lastPacket=0;bool replyContext=false;
@@ -167,6 +169,8 @@ void begin() {
     Serial.printf("[RFROUTE] role=%u controller=%s target=%s previous=%s next=%s\n",role,controller,target,previousHop,nextHop);
 }
 bool busy() {return role==ROLE_RELAY && active;}
+void holdService() {hold.start(millis(),labota::ServiceHold::duration(LoRa_Utils::otaTimeOnAirMs(162)));}
+bool serviceHeld() {return hold.active(millis());}
 void stopTransfer() {stop();}
 bool requiresRelay() {return role==ROLE_TARGET;}
 bool routedReply() {return replyContext;}
@@ -399,6 +403,8 @@ bool handle(const uint8_t* f,size_t n) {
             if(expectedOp==12)profile.requestReturn(millis());
             if(expectedOp==5)stop();
             if((expectedOp==32 && stateProbeOnly) || expectedOp==35)stop();
+            // This answer ended the session, and the previous relay repeats it now.
+            if(!active && strcmp(previousHop,controller))holdService();
         }
     } else {
         ++wrongPhase;

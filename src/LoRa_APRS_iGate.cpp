@@ -220,7 +220,7 @@ void loop() {
         MQTT_Utils::loop();
 
         Utils::checkDisplayInterval();
-        if (!RF_OTA::busy()) Utils::checkBeaconInterval();
+        if (!RF_OTA::busy() && !RF_ROUTE::serviceHeld()) Utils::checkBeaconInterval();
 
         APRS_IS_Utils::updateWiFiAPRSISDisplayInfo();   // WiFi / APRS-IS status line (wakes display only on status change)
 
@@ -321,7 +321,7 @@ void loop() {
 
         if (Config.aprs_is.active) APRS_IS_Utils::listenAPRSIS();          // listen received packet from APRSIS
 
-        if (!RF_OTA::busy()) STATION_Utils::processOutputPacketBuffer();
+        if (!RF_OTA::busy() && !RF_ROUTE::serviceHeld()) STATION_Utils::processOutputPacketBuffer();
 
         #ifdef HAS_EPAPER   // Only consider updating every 10 seconds (when data to show is different from before)
             if(lastEpaperTime == 0 || millis() - lastEpaperTime > 10000) {

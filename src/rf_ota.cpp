@@ -1106,7 +1106,7 @@ bool handle(const uint8_t* f,size_t n) {
             else {
                 if(radioStateReply(f,labota::OK)) {
                     if(rendezvous.phase!=Rendezvous::SERVICE)rendezvous.leave(millis());
-                    cancel();
+                    cancel();if(RF_ROUTE::routedReply())RF_ROUTE::holdService();
                 }
                 return true;
             }
@@ -1284,7 +1284,7 @@ bool handle(const uint8_t* f,size_t n) {
     if(result==labota::OK && op==PREPARE_FAST)profile.prepare(millis(),proposedFast.lease);
     if(result==labota::OK && op==RETURN_NORMAL)profile.requestReturn(millis());
     if(result==labota::OK && (op==ACTIVATE || op==WINDOW_ACTIVATE || op==RESTART))rebootAt=millis()+400;
-    if(result==labota::OK && op==ABORT)cancel();
+    if(result==labota::OK && op==ABORT) {cancel();if(RF_ROUTE::routedReply())RF_ROUTE::holdService();}
     if(op!=DATA || result!=labota::OK) {
         // Window operations report the page position and the durable bytes.
         bool windowOp=op>=WINDOW_START && op<=WINDOW_ACTIVATE;
