@@ -21,7 +21,7 @@ static Run run(Engine& e, uint32_t from, uint32_t limit, uint32_t frameMs, bool 
     Run r;
     uint32_t t = from;
     while (t - from < limit) {
-        if (e.poll(t, free)) { r.starts.push_back(t); t += frameMs; e.sent(true); }
+        if (e.poll(t, false, !free)) { r.starts.push_back(t); t += frameMs; e.sent(true); }
         else t += 20;
         if (!e.busy()) { r.endedAt = t; break; }
     }
@@ -61,7 +61,7 @@ int main() {
         same(e.process("BURST,5,10,30", 0, "TEST REFUSED OTA"), "TEST REFUSED OTA");
         same(e.process("?", 0, nullptr), "TEST OFF");
         same(e.process("STOP", 0, nullptr), "TEST NOT RUNNING");
-        check(!e.busy() && !e.poll(100000, true), "idle engine never transmits");
+        check(!e.busy() && !e.poll(100000, false, false), "idle engine never transmits");
         same(e.process("burst,5,10,180", 0, nullptr), "TEST BURST 5/10 TOTAL=180");
         Engine slow; slow.setAirtimes(2500, 2000);
         same(slow.process("BURST,2,10,30", 0, nullptr), "TEST MIN ON=3");
@@ -84,7 +84,7 @@ int main() {
         check(r.starts[0] - origin >= 4000, "the answer and its repeat go first");
         check(r.starts[5] - r.starts[4] >= 11000, "silence between bursts");
         check(r.starts.back() + 1000 - r.starts[0] <= 30000, "nothing after the total");
-        check(!e.poll(r.endedAt + 500000, true), "nothing later");
+        check(!e.poll(r.endedAt + 500000, false, false), "nothing later");
     }
     // Longest test stays within the limit.
     {
@@ -116,6 +116,21 @@ int main() {
         Run r = run(e, 12000, 100000, 1000, false);
         check(r.starts.empty() && !e.busy(), "busy channel: no burst, ends on time");
     }
+    // A whole silence follows an answer, but the end does not move.
+    {
+        Engine e = simple();
+        e.process("BURST,5,10,60", 0, nullptr);
+        const uint32_t first = run(e, 0, 12000, 1000).starts[0];
+        check(!e.poll(18000, true, false), "answer queued in the silence");
+        Run r = run(e, 21000, 100000, 1000);      // sending it took 3 s
+        check(r.starts[0] >= 31000, "listens for a whole silence after its answer");
+        check(r.starts.back() + 1000 - first <= 60000 && r.endedAt - first <= 60100, "end unchanged");
+        e.process("BURST,5,10,60", 0, nullptr);
+        run(e, 0, 12000, 1000);
+        uint32_t t = 12000;
+        while (e.busy() && t < 200000) { e.poll(t, true, false); t += 20; }
+        check(!e.busy() && t - first <= 60100, "ends even while answering");
+    }
     // The answer never leaves: the test does not start later on its own.
     {
         Engine e = simple();
@@ -127,7 +142,7 @@ int main() {
         Engine e = simple();
         e.process("BURST", 0, nullptr);
         uint32_t t = 0;
-        while (!e.poll(t, true)) t += 20;
+        while (!e.poll(t, false, false)) t += 20;
         e.sent(false);
         check(!e.busy() && std::string(e.lastEnd()) == "radio error", "stops on a radio error");
     }

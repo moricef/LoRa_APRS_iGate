@@ -104,6 +104,7 @@ public:
         state = ARMED;
         since = quietSince = now;
         frames = 0;
+        wasAnswering = false;
         return "TEST BURST " + std::to_string(plan.on) + "/" + std::to_string(plan.off) +
                " TOTAL=" + std::to_string(plan.total);
     }
@@ -115,12 +116,16 @@ public:
     }
 
     // true: transmit one test frame now, then call sent().
-    // channelFree: nothing queued for transmission, nothing being received.
-    bool poll(uint32_t now, bool channelFree) {
+    // answering: an answer is queued. receiving: a frame is being received.
+    bool poll(uint32_t now, bool answering, bool receiving) {
         if (state == IDLE) return false;
+        // Transmitting blocks the caller: the pass that finds the queue empty
+        // is the first one after the last answer has left.
+        const bool answered = answering || wasAnswering;
+        wasAnswering = answering;
         if (state == ARMED) {
             if (now - since >= kStartTimeoutMs) { finish("not started"); return false; }
-            if (!channelFree) { quietSince = now; return false; }
+            if (answered || receiving) { quietSince = now; return false; }
             // A relay repeats the answer first.
             if (now - quietSince < commandMs_ + 2000) return false;
             startedAt = since = now;
@@ -134,7 +139,10 @@ public:
             since = now;
             return false;
         }
-        if (now - since < plan.off * 1000 || !channelFree) return false;
+        // The station cannot hear while it answers: a whole silence follows,
+        // so that the next command still finds it listening.
+        if (answered) { since = now; return false; }
+        if (now - since < plan.off * 1000 || receiving) return false;
         if (!fits(now)) return false;       // the end is near: stay silent
         state = BURST;
         since = now;
@@ -158,6 +166,7 @@ private:
     Plan plan;
     uint32_t frameMs = 0, commandMs_ = 0;
     uint32_t since = 0, quietSince = 0, startedAt = 0, frames = 0;
+    bool wasAnswering = false;
     const char* end = "none";
 
     void finish(const char* reason) { state = IDLE; end = reason; }

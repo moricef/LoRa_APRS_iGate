@@ -74,14 +74,12 @@ namespace RF_TEST {
         if (pendingTxOff || pendingRestart || !Config.loramodule.txActive) stop("TX off or restart");
         if (!engine.busy()) return;     // the ordinary loop sends the queued answer
 
-        // Answers leave during the silences only.
-        if (!engine.transmitting()) STATION_Utils::processOutputPacketBuffer();
-
-        const bool channelFree = STATION_Utils::outputPacketBufferEmpty() && !LoRa_Utils::isReceiving();
-        if (engine.poll(millis(), channelFree)) {
+        if (engine.poll(millis(), !STATION_Utils::outputPacketBufferEmpty(), LoRa_Utils::isReceiving())) {
             const std::string data = frame(Config.callsign.c_str(), Config.tacticalCallsign.c_str(), engine.frameNumber());
             engine.sent(LoRa_Utils::sendTestFrame(reinterpret_cast<const uint8_t*>(data.data()), data.size()));
         }
         reportEnd(true);
+        // Answers leave during the silences only, after poll() has seen them.
+        if (!engine.transmitting()) STATION_Utils::processOutputPacketBuffer();
     }
 }
