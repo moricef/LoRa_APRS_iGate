@@ -22,6 +22,7 @@ ordre ou d'elle-même, et suspend son service APRS pendant l'essai.
 | Essai complet lancé depuis le panneau de Graywolf | GENATX | 2 rafales de 5 s séparées de 10 s, vues sur 433,775 MHz avec un récepteur SDR |
 | `TEST=STOP` lancé depuis le panneau, Graywolf `5bf4d4c7` | GENATX | **Échec** : reçu au troisième envoi, après la fin de l'essai |
 | `TEST=STOP` envoyé juste avant une rafale, répété 22,5 s après | GENATX | Premier envoi perdu, arrêt à la répétition, 32 s après le premier envoi |
+| `TEST=STOP` lancé depuis le panneau, Graywolf `03b27b54` | GENATX | Arrêt au premier envoi, réponse reçue 20 s après, un relais ayant occupé le canal |
 | `CFG=` pendant un silence | BALEST | Non exécutée, réponse `TEST ON LEFT=110 FRAMES=2` |
 | `TEST=STOP` pendant un silence | BALEST | Arrêt au premier ordre, réponse reçue 9 s après l'envoi |
 | Commandes envoyées avec un relais dans le chemin | BALEST | Démarrage et arrêt confirmés ; copie relayée du démarrage non réexécutée |
@@ -41,7 +42,8 @@ Un ordre commencé moins de 0,7 s environ avant une rafale est perdu : la
 carte ne reconnaît une trame qu'après son en-tête. Graywolf répétait ses
 messages toutes les 30 s environ, soit deux cycles de 15 s, et la répétition
 retombait sur une rafale. Graywolf `03b27b54` répète `TEST=STOP` après un
-cycle et demi. L'arrêt depuis le panneau n'a pas été rejoué avec cette version.
+cycle et demi. Cette répétition a été vérifiée avec le programme de banc ;
+depuis le panneau, l'ordre est passé au premier envoi.
 
 ## Limites
 
