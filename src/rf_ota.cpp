@@ -787,6 +787,9 @@ void earlyBoot() {
 }
 void begin() {
     radioReady=true;statsBootId=esp_random();
+    // Hash the running image now: a HELLO answered seconds late can find a relay
+    // already receiving another station.
+    uint8_t digest[32];copyRunningImageSha(esp_ota_get_running_partition(),digest);
     if(!depotIo.begin())Serial.println("[RFOTA] Unknown flash layout, depot disabled");
     Serial.printf("[RFOTA] Ready version=%s running=%s pending=%u board=%.4s\n",versionNumber.c_str(),esp_ota_get_running_partition()->label,unsigned(pending.load()),boardMarker+20);
 }
@@ -1149,7 +1152,7 @@ bool handle(const uint8_t* f,size_t n) {
         uint8_t expected[32],actual[32];uint32_t bytes=0;
         if(!radioReady || body!=32)result=ORDER;
         else if(!runningManifest(expected,bytes) || memcmp(expected,f+35,32) ||
-                !hashPartition(esp_ota_get_running_partition(),bytes,actual) || memcmp(expected,actual,32))result=VERIFY;
+                copyRunningImageSha(esp_ota_get_running_partition(),actual)!=bytes || memcmp(expected,actual,32))result=VERIFY;
         else if(pending && esp_ota_mark_app_valid_cancel_rollback()!=ESP_OK)result=STORAGE;
         else {
             pending=false;if(watchdog)esp_task_wdt_delete(nullptr);watchdog=false;
