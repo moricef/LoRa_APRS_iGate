@@ -1,6 +1,6 @@
 ---
 title: "Firmware updates over LoRa — a combined approach"
-subtitle: "Proposal of 7 November 2026, status updated 25 December 2026 (OTA2.6 published, with delta updates)"
+subtitle: "Proposal of 7 November 2026, status updated 26 December 2026 (OTA2.6 published, with delta updates)"
 lang: en
 geometry: margin=2cm
 ---
@@ -169,7 +169,7 @@ retransmitted blocks. These runs cannot isolate the cost of reporting.
 **From Graywolf.** Available in the development versions of 26 December (see
 above). Each station uses the transfer profile of its own settings.
 
-**On an iGate alone (proposed).** An iGate fed by MQTT or Wi-Fi receives a signed package and a
+**On an iGate alone (idea, outside the current work).** An iGate fed by MQTT or Wi-Fi receives a signed package and a
 campaign: stations, time windows, and SNR thresholds taken from RXT tuples and
 the neighbour table (SF7, SF9 or SF10 depending on the link). It proceeds on
 its own and reports.
@@ -272,8 +272,7 @@ file and the image read back over USB. The check sent no firmware.
 2. Measure report delivery and APRS availability on other profiles and
    under field conditions.
 3. Try the shared transfer with three or four stations and in the field.
-4. Choose the SF of a campaign from the SNR of RXT tuples, and run a campaign
-   from an iGate alone over MQTT or Wi-Fi.
+4. Choose the SF of a campaign from the SNR of RXT tuples.
 
 ## Open points
 

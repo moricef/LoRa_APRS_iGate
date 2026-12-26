@@ -77,6 +77,14 @@ les essais sur [Heltec V3.2](tests/2026-12-25/DELTA_APPLICATION_fr.md) et
 sur [TTGO à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md), puis
 l’[installation de l’OTA2.6 depuis Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md).
 
+À partir de l’OTA2.8, deux à quatre stations peuvent recevoir ensemble une
+image complète envoyée une seule fois. Elles doivent entendre directement le
+contrôleur, sans relais, et avoir les mêmes réglages radio OTA. Le contrôleur
+envoie 32 blocs, demande à chaque station ceux qui lui manquent, puis émet des
+trames de parité utiles à toutes. Chaque station vérifie ensuite l’empreinte
+signée, et est activée et confirmée séparément. Voir
+l’[essai avec deux stations](tests/2026-12-26/DIFFUSION_GROUPE_fr.md).
+
 Sur TTGO, SPIFFS passe de 128 à 64 Kio et le coredump de 64 à 32 Kio.
 Le nouveau plafond peut empêcher l’enregistrement d’un diagnostic de panne
 volumineux. Pour agrandir le dépôt, le lecteur microSD utilise déjà un bus

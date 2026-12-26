@@ -1,6 +1,6 @@
 ---
 title: "Mises à jour du firmware par LoRa : une approche combinée"
-subtitle: "Proposition du 7 novembre 2026, état au 25 décembre 2026 (OTA2.6 publiée, avec mise à jour différentielle)"
+subtitle: "Proposition du 7 novembre 2026, état au 26 décembre 2026 (OTA2.6 publiée, avec mise à jour différentielle)"
 lang: fr-FR
 geometry: margin=2cm
 ---
@@ -178,7 +178,7 @@ rapports.
 26 décembre (voir plus haut). Le profil de transfert de chaque station est celui
 de ses réglages.
 
-**Sur un iGate seul (proposée).** Un iGate alimenté par MQTT ou Wi-Fi reçoit un
+**Sur un iGate seul (idée, hors du chantier actuel).** Un iGate alimenté par MQTT ou Wi-Fi reçoit un
 paquet signé et une campagne : stations, créneaux horaires et seuils de SNR
 tirés des tuples RXT et de la table des voisins (SF7, SF9 ou SF10 selon la
 liaison). Il procède seul et rend compte.
@@ -292,8 +292,7 @@ aucun firmware.
    profils et en conditions réelles.
 3. Essayer l’envoi groupé avec trois ou quatre stations et en conditions
    réelles.
-4. Choisir le SF d’une campagne d’après le SNR des tuples RXT, et mener une
-   campagne depuis un iGate seul par MQTT ou Wi-Fi.
+4. Choisir le SF d’une campagne d’après le SNR des tuples RXT.
 
 ## Points ouverts
 

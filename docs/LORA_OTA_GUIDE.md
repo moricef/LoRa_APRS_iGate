@@ -73,6 +73,14 @@ patch. See the tests (in French) on
 [TTGO through a relay](tests/2026-12-25/DELTA_RELAIS_fr.md), and the
 [OTA2.6 installation from Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md).
 
+From OTA2.8 on, two to four stations can receive together a complete image
+sent only once. They must hear the controller directly, without a relay, and
+share the same OTA radio settings. The controller sends 32 blocks, asks each
+station which ones it misses, then sends parity frames that serve all of them.
+Each station then checks the signed digest, and is activated and confirmed
+separately. See the [test with two stations](tests/2026-12-26/DIFFUSION_GROUPE_fr.md)
+(in French).
+
 On TTGO, SPIFFS shrinks from 128 to 64 KiB and the core dump area from
 64 to 32 KiB. Large crash dumps may no longer fit. The microSD slot uses
 a separate SPI bus. A future depot would need to share the lock in
