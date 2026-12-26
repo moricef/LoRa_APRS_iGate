@@ -87,6 +87,31 @@ en texte avec le relais actif, puis l’inverse.
 | Statut propre émis en texte et reçu | Oui | Oui |
 | Réponse en texte reçue par F4MLV-2 (OTA2.8) | Oui | Oui |
 
+## Installation par LoRa
+
+L’OTA2.9-LACF a remplacé l’OTA2.9 par correctifs différentiels signés, au
+profil rapide 434,500 MHz, SF7, 500 kHz.
+
+| Station | Route | Correctif | Durée totale |
+|---|---|---:|---:|
+| Heltec V3.2 (GENATX) | Directe | 257 955 octets | 10 min 7 s |
+| TTGO P2 (BALEST), première étape | Relais GENATX | 159 433 octets | 13 min 43 s |
+| TTGO P2 (BALEST), seconde étape | Relais GENATX | 207 536 octets | 14 min 58 s |
+
+Le correctif direct de la TTGO, 256 389 octets, dépasse la partition `delta0`
+de 229 376 octets. Une image de passage a réparti le changement : l’OTA2.9 sans
+l’ancien décodeur PPM, portant déjà les tables LACF sans les utiliser. Les deux
+stations ont été confirmées par radio, avec leurs réglages d’origine.
+
+## Caractères de contrôle dans le JSON
+
+ArduinoJson 7.4.3 écrit tels quels la plupart des caractères de contrôle, ce que
+la RFC 8259 interdit. Une position Mic-E contenant l’octet `1C` rendait
+`/received-packets.json` illisible. `include/json_text.h` les convertit en
+`\u00XX` dans toutes les réponses JSON. Contrôles : `test/json_text_host`, puis
+BALEST, dont la liste contenant une telle trame est lue par un analyseur strict.
+La correction de la bibliothèque est proposée dans sa PR n° 2235.
+
 ## Limites
 
 Une seule passe par cas et par essai, à courte distance. La QRP Labs, la réception par un
