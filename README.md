@@ -101,6 +101,7 @@ spécification actuelle.
 | 25 décembre 2026 | [Correctif installé à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md) · TTGO en table P2, redémarrage du relais puis de la station, retour arrière et confirmation |
 | 25 décembre 2026 | [OTA2.6 installée par correctif depuis Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md) · Heltec en liaison directe et TTGO en table P2 par un relais |
 | 25 décembre 2026 | [Mise à jour LoRa d’une Heltec V3.2](tests/2026-12-25/OTA_HELTEC_fr.md) · Image signée en liaison directe, retour arrière automatique, réactivation et confirmation par radio |
+| 26 décembre 2026 | [Correctif installé à travers deux relais](tests/2026-12-26/DELTA_CHAINE_fr.md) · TTGO en table P2, réponses perdues, retours automatiques, puis installation confirmée |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans
