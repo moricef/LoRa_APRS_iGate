@@ -84,7 +84,7 @@ namespace REMOTE_CONFIG {
                 { "lora.txSignalBandwidth",         Kind::Long,   &Config.loramodule.txSignalBandwidth, 7800, 500000, kLink },
                 { "lora.power",                     Kind::Int,    &Config.loramodule.power, 0, 30, kLink },
                 { "lora.cadActive",                 Kind::Bool,   &Config.loramodule.cadActive, 0, 1, 0 },
-                { "lora.txFormat",                  Kind::Int,    &Config.loramodule.txFormat, 0, 2, 0 },
+                { "lora.txFormat",                  Kind::Int,    &Config.loramodule.txFormat, 0, 3, 0 },
                 // Display
                 { "display.alwaysOn",               Kind::Bool,   &Config.display.alwaysOn, 0, 1, 0 },
                 { "display.timeout",                Kind::Int,    &Config.display.timeout, 0, 3600, 0 },
