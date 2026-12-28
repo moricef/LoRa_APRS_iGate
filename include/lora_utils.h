@@ -64,6 +64,7 @@ namespace LoRa_Utils {
         std::vector<RxtHopMetric> hops;
     };
     int     validPower(int requested);
+    bool    validFrequency(long hertz);     // range of the board's radio chip
     void    setup();
     RxtRxContext captureRxtRxContext();
     bool    takeCrcError(RxtRxContext& context);

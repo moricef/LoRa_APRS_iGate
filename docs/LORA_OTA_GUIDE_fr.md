@@ -511,7 +511,9 @@ ou `beacon.comment`, sans tenir compte de la casse. La partie après le dernier
 point suffit quand elle ne désigne qu’un réglage (`TXFORMAT`). La station
 accepte 80 réglages, chacun avec son type et ses bornes ; elle répond
 `CFG UNKNOWN`, `CFG RANGE`, `CFG VALUE`, `CFG LENGTH` ou `CFG SYNTAX` en cas
-d’erreur. Les textes gardent leur casse et leurs espaces. Pour un texte long,
+d’erreur. Une fréquence hors de la plage de la puce radio est refusée par
+`CFG RANGE`. Un réglage de batterie qui mettrait la station en veille à la
+tension mesurée est refusé par `CFG REFUSED, STATION WOULD SLEEP`. Les textes gardent leur casse et leurs espaces. Pour un texte long,
 la réponse donne sa longueur et son empreinte FNV-1a au lieu de la valeur.
 
 Restent inaccessibles par LoRa : les mots de passe et identifiants (passcode
