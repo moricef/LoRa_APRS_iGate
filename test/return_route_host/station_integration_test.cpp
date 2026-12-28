@@ -47,6 +47,7 @@ namespace Utils {
 static void delay(unsigned) {}
 static void displayToggle(bool) {}
 static struct { void restart() {} } ESP;
+static struct { void println(const char*) {} } Serial;
 
 #include "../../src/station_utils.cpp"
 
