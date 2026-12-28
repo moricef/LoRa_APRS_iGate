@@ -31,6 +31,7 @@ namespace BATTERY_Utils {
     float   checkInternalVoltage();
     float   checkExternalVoltage();
     void    startupBatteryHealth();
+    bool    settingsWouldSleep();   // reads the voltages with the current settings, as the next boot will
 
 }
 

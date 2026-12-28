@@ -491,7 +491,10 @@ them without typing them.
 `beacon.comment`, case ignored. The part after the last dot is enough when
 only one setting has it (`TXFORMAT`). The station accepts 80 settings, each
 with its type and range; it answers `CFG UNKNOWN`, `CFG RANGE`, `CFG VALUE`,
-`CFG LENGTH` or `CFG SYNTAX` on an error. Text keeps its case and spaces.
+`CFG LENGTH` or `CFG SYNTAX` on an error. A frequency outside the range of
+the radio chip is refused with `CFG RANGE`. A battery setting that would put
+the station to sleep at the measured voltage is refused with
+`CFG REFUSED, STATION WOULD SLEEP`. Text keeps its case and spaces.
 For a long text, the answer gives its length and FNV-1a fingerprint instead
 of the value.
 

@@ -4,7 +4,16 @@
 #include <string>
 
 Configuration Config;
-namespace LoRa_Utils { int validPower(int requested) { return requested > 20 ? 20 : requested; } }
+namespace LoRa_Utils {
+    int validPower(int requested) { return requested > 20 ? 20 : requested; }
+    bool validFrequency(long hertz) { return hertz >= 137000000 && hertz <= 525000000; }   // SX1278
+}
+// A 4.0 V battery, monitored on the internal input
+namespace BATTERY_Utils {
+    bool settingsWouldSleep() {
+        return Config.battery.monitorInternalVoltage && 4.0 < Config.battery.internalSleepVoltage + 0.1;
+    }
+}
 
 static int failures = 0;
 
@@ -98,6 +107,23 @@ int main() {
     check(Config.loramodule.rxFreq == 433775000 && Config.loramodule.rxActive, "running link restored");
     check(Config.loramodule.txFormat == 2, "txFormat kept after restore");
     expect("LORA.POWER,30", "lora.power=20 LINK AFTER COMMIT+RESTART");
+
+    // A frequency the chip cannot tune is refused, the staged value stays
+    expect("LORA.RXFREQ,868000000", "CFG RANGE");
+    expect("LORA.TXFREQ,525000001", "CFG RANGE");
+    expect("LORA.RXFREQ,?", "lora.rxFreq=433900000 LINK AFTER COMMIT+RESTART");
+
+    // Whatever the order, no battery setting can put the station to sleep
+    Config.battery.monitorInternalVoltage = false;
+    Config.battery.internalSleepVoltage = 3.0;
+    expect("BATTERY.INTERNALSLEEPVOLTAGE,20", "battery.internalSleepVoltage=20");
+    expect("BATTERY.MONITORINTERNALVOLTAGE,1", "CFG REFUSED, STATION WOULD SLEEP");
+    check(!Config.battery.monitorInternalVoltage, "monitoring left off");
+    expect("BATTERY.INTERNALSLEEPVOLTAGE,3.5", "battery.internalSleepVoltage=3.5");
+    expect("BATTERY.MONITORINTERNALVOLTAGE,1", "battery.monitorInternalVoltage=1");
+    expect("BATTERY.INTERNALSLEEPVOLTAGE,4", "CFG REFUSED, STATION WOULD SLEEP");
+    expect("BATTERY.INTERNALSLEEPVOLTAGE,?", "battery.internalSleepVoltage=3.5");
+    expect("BATTERY.INTERNALSLEEPVOLTAGE,NAN", "CFG RANGE");
 
     std::printf(failures ? "%d failure(s)\n" : "all remote_config tests passed\n", failures);
     return failures ? 1 : 0;

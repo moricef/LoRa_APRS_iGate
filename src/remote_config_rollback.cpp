@@ -72,7 +72,11 @@ namespace REMOTE_CONFIG {
     }
 
     void loopRollback() {
-        if (!waiting || millis() - started < kConfirmMinutes * 60000UL) return;
+        if (waiting && millis() - started >= kConfirmMinutes * 60000UL) restorePrevious();
+    }
+
+    void restorePrevious() {
+        if (!waiting) return;
         waiting = false;
         Serial.println("Remote radio change not confirmed: previous configuration restored");
         if (copyFile(kPrevious, kConfig)) {

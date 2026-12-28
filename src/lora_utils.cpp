@@ -36,6 +36,7 @@
 #include "rf_ota.h"
 #include "rf_test.h"
 #include "rf_route.h"
+#include "remote_config.h"
 #include "lacf_frame.h"
 #include "lacf_test.h"
 #include "telemetry_utils.h"
@@ -143,6 +144,19 @@ namespace LoRa_Utils {
             return constrain(requested, -11, 20);           // the chip receives power + 2, within -9 to 22 dBm
         #else
             return constrain(requested, -9, 22);            // SX126x / LLCC68 driving a 1 W module directly
+        #endif
+    }
+
+    // Ranges checked by RadioLib: outside them radio.begin() fails.
+    bool validFrequency(long hertz) {
+        #if defined(HAS_SX1278)
+            return hertz >= 137000000 && hertz <= 525000000;
+        #elif defined(HAS_SX1276)
+            return hertz >= 137000000 && hertz <= 1020000000;
+        #elif defined(HAS_SX1268)
+            return hertz >= 410000000 && hertz <= 810000000;
+        #else
+            return hertz >= 150000000 && hertz <= 960000000;    // SX1262, LLCC68
         #endif
     }
 
@@ -435,6 +449,7 @@ namespace LoRa_Utils {
         int state = radio.begin(freq);
         if (state != RADIOLIB_ERR_NONE) {
             Utils::println("Starting LoRa failed! State: " + String(state));
+            REMOTE_CONFIG::restorePrevious();   // after an unconfirmed remote change: restarts on the previous link
             while (true);
         }
         #if defined(HAS_SX1262) || defined(HAS_SX1268) || defined(HAS_LLCC68)
@@ -487,6 +502,7 @@ namespace LoRa_Utils {
             Utils::println("init : LoRa Module    ...    done!");
         } else {
             Utils::println("Starting LoRa failed! State: " + String(state));
+            REMOTE_CONFIG::restorePrevious();
             while (true);
         }
     }

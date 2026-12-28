@@ -7,7 +7,8 @@
 
 extern Configuration Config;
 
-namespace LoRa_Utils { int validPower(int requested); }
+namespace LoRa_Utils { int validPower(int requested); bool validFrequency(long hertz); }
+namespace BATTERY_Utils { bool settingsWouldSleep(); }
 
 namespace REMOTE_CONFIG {
 
@@ -17,6 +18,7 @@ namespace REMOTE_CONFIG {
 
         constexpr uint8_t kUpper = 1;   // stored uppercased
         constexpr uint8_t kLink  = 2;   // radio link setting
+        constexpr uint8_t kSleep = 4;   // can put the station into low battery sleep
 
         struct Setting {
             const char* name;
@@ -91,15 +93,15 @@ namespace REMOTE_CONFIG {
                 { "display.turn180",                Kind::Bool,   &Config.display.turn180, 0, 1, 0 },
                 // Battery
                 { "battery.sendInternalVoltage",    Kind::Bool,   &Config.battery.sendInternalVoltage, 0, 1, 0 },
-                { "battery.monitorInternalVoltage", Kind::Bool,   &Config.battery.monitorInternalVoltage, 0, 1, 0 },
-                { "battery.internalSleepVoltage",   Kind::Float,  &Config.battery.internalSleepVoltage, 0, 30, 0 },
+                { "battery.monitorInternalVoltage", Kind::Bool,   &Config.battery.monitorInternalVoltage, 0, 1, kSleep },
+                { "battery.internalSleepVoltage",   Kind::Float,  &Config.battery.internalSleepVoltage, 0, 30, kSleep },
                 { "battery.sendExternalVoltage",    Kind::Bool,   &Config.battery.sendExternalVoltage, 0, 1, 0 },
-                { "battery.useExternalI2CSensor",   Kind::Bool,   &Config.battery.useExternalI2CSensor, 0, 1, 0 },
-                { "battery.externalVoltagePin",     Kind::Int,    &Config.battery.externalVoltagePin, 0, 48, 0 },
-                { "battery.voltageDividerR1",       Kind::Float,  &Config.battery.voltageDividerR1, 0, 10000000, 0 },
-                { "battery.voltageDividerR2",       Kind::Float,  &Config.battery.voltageDividerR2, 0, 10000000, 0 },
-                { "battery.monitorExternalVoltage", Kind::Bool,   &Config.battery.monitorExternalVoltage, 0, 1, 0 },
-                { "battery.externalSleepVoltage",   Kind::Float,  &Config.battery.externalSleepVoltage, 0, 30, 0 },
+                { "battery.useExternalI2CSensor",   Kind::Bool,   &Config.battery.useExternalI2CSensor, 0, 1, kSleep },
+                { "battery.externalVoltagePin",     Kind::Int,    &Config.battery.externalVoltagePin, 0, 48, kSleep },
+                { "battery.voltageDividerR1",       Kind::Float,  &Config.battery.voltageDividerR1, 0, 10000000, kSleep },
+                { "battery.voltageDividerR2",       Kind::Float,  &Config.battery.voltageDividerR2, 0, 10000000, kSleep },
+                { "battery.monitorExternalVoltage", Kind::Bool,   &Config.battery.monitorExternalVoltage, 0, 1, kSleep },
+                { "battery.externalSleepVoltage",   Kind::Float,  &Config.battery.externalSleepVoltage, 0, 30, kSleep },
                 { "battery.sendVoltageAsTelemetry", Kind::Bool,   &Config.battery.sendVoltageAsTelemetry, 0, 1, 0 },
                 // Weather sensor
                 { "wxsensor.active",                Kind::Bool,   &Config.wxsensor.active, 0, 1, 0 },
@@ -359,8 +361,18 @@ namespace REMOTE_CONFIG {
         if (value != "?") {
             double parsed = 0;
             if (!parseNumber(value, integer, parsed)) return "CFG VALUE";
-            if (parsed < s->minimum || parsed > s->maximum) return "CFG RANGE";
+            if (!(parsed >= s->minimum && parsed <= s->maximum)) return "CFG RANGE";
+            // The radio does not start on a frequency its chip refuses.
+            if ((s->value == &Config.loramodule.rxFreq || s->value == &Config.loramodule.txFreq) &&
+                !LoRa_Utils::validFrequency(static_cast<long>(parsed))) return "CFG RANGE";
+            const double previous = readNumber(*s);
             writeNumber(*s, parsed);
+            // A station that sleeps at every boot can no longer be reached.
+            if ((s->flags & kSleep) && BATTERY_Utils::settingsWouldSleep()) {
+                writeNumber(*s, previous);
+                BATTERY_Utils::settingsWouldSleep();    // back to the previous divider
+                return "CFG REFUSED, STATION WOULD SLEEP";
+            }
             afterChange(*s);
         }
         std::string answer = shown + "=" + formatNumber(readNumber(*s), integer);

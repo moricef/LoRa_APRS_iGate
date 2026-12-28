@@ -794,6 +794,7 @@ void begin() {
     if(!depotIo.begin())Serial.println("[RFOTA] Unknown flash layout, depot disabled");
     Serial.printf("[RFOTA] Ready version=%s running=%s pending=%u board=%.4s\n",versionNumber.c_str(),esp_ota_get_running_partition()->label,unsigned(pending.load()),boardMarker+20);
 }
+bool awaitingConfirmation() {return pending;}
 bool busy() {return armed||pending||profile.mode!=ProfileLease::NORMAL||bridgeOn||rendezvous.phase!=Rendezvous::SERVICE;}
 bool forwardRendezvousControl(const String& input) {
     if(rendezvous.phase!=Rendezvous::CONTROL || RF_ROUTE::busy())return false;

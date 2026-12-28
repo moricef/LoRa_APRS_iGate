@@ -30,6 +30,8 @@
 #include "syslog_utils.h"
 #include "A7670_utils.h"
 #include "lora_utils.h"
+#include "remote_config.h"
+#include "rf_ota.h"
 #include "wifi_utils.h"
 #include "gps_utils.h"
 #include "wx_utils.h"
@@ -537,6 +539,8 @@ namespace Utils {
     }
 
     void startupDelay() {
+        // A new image or radio link must be confirmed within minutes of the boot.
+        if (RF_OTA::awaitingConfirmation() || REMOTE_CONFIG::linkConfirmationPending()) return;
         if (Config.startupDelay > 0) {
             displayShow("", "  STARTUP DELAY ...", "", "", 0);
             delay(Config.startupDelay * 60 * 1000);

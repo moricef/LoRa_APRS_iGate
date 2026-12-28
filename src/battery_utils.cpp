@@ -262,6 +262,26 @@ namespace BATTERY_Utils {
         }
     }
 
+    bool settingsWouldSleep() {
+        const auto& b = Config.battery;
+        voltageDividerTransformation = ((b.sendExternalVoltage || b.monitorExternalVoltage) && b.voltageDividerR2 != 0)
+            ? (b.voltageDividerR1 + b.voltageDividerR2) / b.voltageDividerR2 : 0.0;
+        #if defined(HAS_ADC_CALIBRATION)
+            if (b.monitorInternalVoltage || b.monitorExternalVoltage) {
+                adcCalibrationCheck();
+                adcCalibration();
+            }
+        #endif
+        // Same margin as startupBatteryHealth()
+        #if defined(BATTERY_PIN) || defined(HAS_AXP192) || defined(HAS_AXP2101)
+            if (b.monitorInternalVoltage && !(checkInternalVoltage() >= b.internalSleepVoltage + 0.1)) return true;
+        #endif
+        #ifndef HELTEC_WP_V1
+            if (b.monitorExternalVoltage && !(checkExternalVoltage() >= b.externalSleepVoltage + 0.1)) return true;
+        #endif
+        return false;
+    }
+
     void startupBatteryHealth() {
         #ifdef BATTERY_PIN
             if (Config.battery.monitorInternalVoltage && checkInternalVoltage() < Config.battery.internalSleepVoltage + 0.1) {

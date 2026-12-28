@@ -48,6 +48,7 @@ namespace REMOTE_CONFIG {
     bool beforeCommit();                // false: previous file not kept, do not save
     std::string confirm();              // CFG=CONFIRM
     void loopRollback();
+    void restorePrevious();             // unconfirmed change: previous file back and restart
 
 }
 
