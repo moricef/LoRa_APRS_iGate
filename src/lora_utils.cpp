@@ -47,6 +47,7 @@
 extern Configuration    Config;
 extern NetworkManager   *networkManager;
 extern bool             packetIsBeacon;
+extern bool             backupDigiMode;
 
 extern std::vector<ReceivedPacket> receivedPackets;
 
@@ -863,7 +864,8 @@ namespace LoRa_Utils {
 
     // A verified, undecodable frame stays strictly within the radio queue.
     static bool queueRelayOnly(const uint8_t* data, size_t length) {
-        if (!Config.loramodule.txActive || Config.digi.mode < 1 || Config.digi.mode > 3) return false;
+        const bool digiEnabled = (Config.digi.mode >= 1 && Config.digi.mode <= 3) || backupDigiMode;
+        if (!Config.loramodule.txActive || !digiEnabled) return false;
         std::string header, identity;
         if (!LACF::relayHeader(data, length, header, identity)) return false;
         const String front(header.c_str());

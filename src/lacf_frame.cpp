@@ -69,8 +69,9 @@ namespace LACF {
     bool start() {
         if (ready) return true;
 #ifdef ESP_PLATFORM
-        requestLock = xSemaphoreCreateMutex();
-        finished = xSemaphoreCreateBinary();
+        // Kept for the next try when the task cannot be created
+        if (requestLock == nullptr) requestLock = xSemaphoreCreateMutex();
+        if (finished == nullptr) finished = xSemaphoreCreateBinary();
         if (requestLock == nullptr || finished == nullptr) return false;
         if (hb3_set_list(DEV2_DESTINATIONS, DEV2_COUNT) != DEV2_COUNT) return false;
         if (xTaskCreatePinnedToCore(workerLoop, "lacf", STACK_BYTES, nullptr, 1, &worker, 1) != pdPASS) return false;
