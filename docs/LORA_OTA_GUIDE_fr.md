@@ -193,7 +193,7 @@ images signées avec la clé Ed25519 de l’opérateur. Les clés s’installent
 local, ou par LoRa avec le firmware de la branche `experiment/lora-ota` à
 partir du commit `c1e340c` (voir la section 10, *Réglages et clés par LoRa*) :
 
-- **WebUI**, *Radio update signing keys* : saisir l’identifiant de clé et la
+- **WebUI**, *Operator signing keys (radio updates)* (*Radio update signing keys* jusqu’à l’OTA2.10) : saisir l’identifiant de clé et la
   clé publique de 43 caractères copiée avec **Copy public key** dans
   Graywolf, puis **Save key**. Vérifier que l’empreinte affichée est celle
   qu’affiche Graywolf. Deux emplacements permettent un changement de clé.

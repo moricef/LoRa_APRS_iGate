@@ -1418,9 +1418,9 @@ body{background:var(--msh-bg);color:var(--msh-text);font-family:"Inter",system-u
                                     </div>
                                 </div>
                                 <div class="col-12 mt-3" id="otaSigning.block" hidden>
-                                    <label class="form-label">Radio update signing keys</label>
+                                    <label class="form-label">Operator signing keys (radio updates)</label>
                                     <small class="form-text text-muted d-block"
-                                        >Public keys of the operator who signs radio update images, copied from the update application with their key id. Check that the fingerprint shown here matches the one shown there.</small
+                                        >These keys prove that an update image comes from you. This is not the key of the &ldquo;Remote command secret&rdquo; field above. Create the key once in Graywolf (firmware update window, Operator signing key, Create signing key), then enter its key id and public key here; the same key serves all your stations. The fingerprint shown here must match the one in Graywolf. Key 2 is optional. The fields stay empty once a key is installed.</small
                                     >
                                     <div class="input-group mt-2">
                                         <span class="input-group-text">Key 1</span>

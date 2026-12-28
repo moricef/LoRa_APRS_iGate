@@ -183,7 +183,7 @@ with the operator's Ed25519 key. Keys are installed locally, or over LoRa
 with firmware from the `experiment/lora-ota` branch from commit `c1e340c` on
 (see section 10, *Settings and keys over LoRa*):
 
-- **WebUI**, *Radio update signing keys*: enter the key id and the
+- **WebUI**, *Operator signing keys (radio updates)* (*Radio update signing keys* up to OTA2.10): enter the key id and the
   43-character public key copied with **Copy public key** in Graywolf, then
   **Save key**. Check that the fingerprint shown matches the one Graywolf
   shows. Two slots allow a key change.
