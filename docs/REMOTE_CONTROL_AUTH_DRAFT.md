@@ -228,18 +228,22 @@ commands, accepted over LoRa only:
 | Command | Effect |
 |---|---|
 | `TEST=BURST` | 5 s bursts, 10 s silences, 30 s in total |
-| `TEST=BURST,<on>,<off>,<total>` | Same bursts with these durations in seconds; total of 180 s at most |
+| `TEST=BURST,<on>,<off>,<total>` | Same bursts with these durations in seconds; bursts of 10 s and total of 300 s at most |
+| `TEST=BURST,<on>,<off>,<total>,<kHz>,<bandwidth>,<SF>` | Same test on another frequency (in kHz), bandwidth (`62`, `125`, `250` or `500`) and SF |
 | `TEST=STOP` | Stops at once |
 | `TEST=?` | State, time left and number of frames sent |
 
-- **Transmission:** usual frequency, SF, bandwidth and power. The 48-byte
-  frames hold the callsign, the tactical name and a number; no station decodes
+- **Transmission:** usual power; usual frequency, SF and bandwidth, or those
+  of the command, within 10 MHz of the usual transmit frequency and the limits of the
+  chip. The frames, 48 bytes long or 255 on fast settings, hold the callsign, the tactical name and a number; no station decodes
   their type `3C FF 7C`, so they are neither relayed nor sent to APRS-IS. A
   burst does not wait for a free channel.
-- **Silences:** the station listens and accepts `TEST=STOP`, `TEST=?`, `TX=`
+- **Silences:** the station listens on its usual setting and accepts `TEST=STOP`, `TEST=?`, `TX=`
   and `RESTART`. Any other signed command gets the state of the test and is
-  not executed. A whole silence follows each answer. The shortest silence
-  depends on the SF: twice the duration of a command, plus one second.
+  not executed. A whole silence follows each answer. A silence shorter than
+  twice the duration of a command, plus one second, does not let `TEST=STOP`
+  in: the answer then carries `NO REMOTE STOP`, and the test only ends on
+  time or on site.
 - **End:** the station stops by itself after the total time. Nothing is
   stored, so a restart does not resume the test.
 - **Service:** relaying, beacons and gateway traffic are suspended, then

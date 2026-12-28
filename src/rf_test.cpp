@@ -15,6 +15,23 @@ extern bool                             pendingRestart;
 namespace RF_TEST {
 
     static Engine engine;
+    static bool   tuned = false;        // radio on the test setting, not listening
+
+    static bool supported(const Radio& r) {
+        labota::RadioProfile profile = LoRa_Utils::otaServiceProfile();
+        profile.frequencyHz = r.frequencyHz;
+        profile.bandwidthHz = r.bandwidthHz;
+        profile.sf          = r.sf;
+        profile.cr          = kCustomCodingRate;
+        return LoRa_Utils::otaProfileSupported(profile);
+    }
+
+    // Back on the service setting, listening, as soon as a burst is over.
+    static void listen() {
+        if (!tuned) return;
+        tuned = false;
+        LoRa_Utils::endTestBurst();
+    }
 
     static const char* refusal() {
         if (isUpdatingOTA || RF_OTA::busy() || RF_OTA::bridgeActive() || RF_ROUTE::busy()) return "TEST REFUSED OTA BUSY";
@@ -25,6 +42,7 @@ namespace RF_TEST {
 
     // The engine changes state without a trace; report its end once.
     static void reportEnd(bool wasBusy) {
+        if (!engine.busy()) listen();
         if (wasBusy && !engine.busy())
             Serial.printf("[RFTEST] Ended: %s, %lu frames\n", engine.lastEnd(), (unsigned long)engine.framesSent());
     }
@@ -33,12 +51,20 @@ namespace RF_TEST {
         const auto& radio = Config.loramodule;
         const bool wasBusy = engine.busy();
         if (!wasBusy) {
+            const size_t bytes = frameBytes(radio.txSpreadingFactor, radio.txSignalBandwidth, radio.txCodingRate4);
             engine.setAirtimes(
-                airtimeMs(radio.txSpreadingFactor, radio.txSignalBandwidth, radio.txCodingRate4, kFrameBytes),
-                airtimeMs(radio.rxSpreadingFactor, radio.rxSignalBandwidth, radio.rxCodingRate4, kCommandBytes));
+                airtimeMs(radio.txSpreadingFactor, radio.txSignalBandwidth, radio.txCodingRate4, bytes),
+                airtimeMs(radio.rxSpreadingFactor, radio.rxSignalBandwidth, radio.rxCodingRate4, kCommandBytes), bytes);
+            engine.setRadioCheck(radio.txFreq, supported);
         }
         const String answer = engine.process(argument.c_str(), millis(), refusal()).c_str();
-        if (!wasBusy && engine.busy()) Serial.printf("[RFTEST] Accepted: %s\n", answer.c_str());
+        if (!wasBusy && engine.busy()) {
+            const Radio& r = engine.radio();
+            Serial.printf("[RFTEST] Accepted: %s, %lu Hz BW %lu SF%u, %u-byte frames\n", answer.c_str(),
+                          (unsigned long)(r.custom() ? r.frequencyHz : radio.txFreq),
+                          (unsigned long)(r.custom() ? r.bandwidthHz : radio.txSignalBandwidth),
+                          unsigned(r.custom() ? r.sf : radio.txSpreadingFactor), unsigned(engine.frameSize()));
+        }
         reportEnd(wasBusy);
         return answer;
     }
@@ -69,15 +95,24 @@ namespace RF_TEST {
     }
 
     void loop() {
-        const String packet = LoRa_Utils::receivePacket();
-        if (packet != "") handleControl(packet);
+        if (!tuned) {
+            const String packet = LoRa_Utils::receivePacket();
+            if (packet != "") handleControl(packet);
+        }
         if (pendingTxOff || pendingRestart || !Config.loramodule.txActive) stop("TX off or restart");
         if (!engine.busy()) return;     // the ordinary loop sends the queued answer
 
-        if (engine.poll(millis(), !STATION_Utils::outputPacketBufferEmpty(), LoRa_Utils::isReceiving())) {
-            const std::string data = frame(Config.callsign.c_str(), Config.tacticalCallsign.c_str(), engine.frameNumber());
-            engine.sent(LoRa_Utils::sendTestFrame(reinterpret_cast<const uint8_t*>(data.data()), data.size()));
+        if (engine.poll(millis(), !STATION_Utils::outputPacketBufferEmpty(), !tuned && LoRa_Utils::isReceiving())) {
+            bool ok = true;
+            if (!tuned) {
+                const Radio& r = engine.radio();
+                tuned = true;
+                ok = LoRa_Utils::beginTestBurst(r.frequencyHz, r.bandwidthHz, r.sf, kCustomCodingRate);
+            }
+            const std::string data = frame(Config.callsign.c_str(), Config.tacticalCallsign.c_str(), engine.frameNumber(), engine.frameSize());
+            engine.sent(ok && LoRa_Utils::sendTestFrame(reinterpret_cast<const uint8_t*>(data.data()), data.size()));
         }
+        if (!engine.transmitting()) listen();
         reportEnd(true);
         // Answers leave during the silences only, after poll() has seen them.
         if (!engine.transmitting()) STATION_Utils::processOutputPacketBuffer();

@@ -77,7 +77,10 @@ namespace LoRa_Utils {
     bool    readOtaProfile(labota::RadioProfile& profile);
     bool    setRendezvousProfile(const labota::RadioProfile& profile,bool enabled);
     bool    sendOtaFrame(const uint8_t* frame,size_t size,bool channelAccess=false);
-    bool    sendTestFrame(const uint8_t* frame,size_t size); // service profile, no channel access
+    // Transmission test: tune, send frames without channel access, then listen again.
+    bool    beginTestBurst(uint32_t frequencyHz,uint32_t bandwidthHz,uint8_t sf,uint8_t codingRate); // frequency 0: service setting
+    bool    sendTestFrame(const uint8_t* frame,size_t size);
+    void    endTestBurst();
     uint32_t otaTimeOnAirMs(size_t size); // on the radio profile applied now
     bool    sendNewPacket(const String& newPacket, const RxtRxContext* rxtContext = nullptr, bool deferIfBusy = false);
     String  receivePacketFromSleep();

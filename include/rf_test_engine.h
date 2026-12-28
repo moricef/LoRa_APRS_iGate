@@ -10,20 +10,26 @@
 //
 //   TEST=BURST                            5 s on, 10 s off, 30 s in total
 //   TEST=BURST,<on>,<off>,<total>         seconds
+//   TEST=BURST,<on>,<off>,<total>,<kHz>,<bandwidth kHz>,<SF>
+//                                         on another radio setting
 //   TEST=STOP                             stop now
 //   TEST=?                                state and seconds left
 //
 // The station ends the test by itself: nothing received can extend it, and
 // nothing is stored, so a restart never resumes it. It listens during the
-// silences, which is when TEST=STOP can reach it.
+// silences, on its service setting, which is when TEST=STOP can reach it.
+// With a silence shorter than minimumOff() nothing can stop it from afar.
 namespace RF_TEST {
 
-constexpr uint32_t kMaxTotalSeconds   = 180;
+constexpr uint32_t kMaxTotalSeconds   = 300;
+constexpr uint32_t kMaxOnSeconds      = 10;     // continuous transmission
+constexpr uint32_t kMaxShiftHz        = 10000000;   // from the service frequency: antenna and typing errors
 constexpr uint32_t kDefaultOn         = 5;
 constexpr uint32_t kDefaultOff        = 10;
 constexpr uint32_t kDefaultTotal      = 30;
 constexpr uint32_t kStartTimeoutMs    = 60000;  // the answer could not be sent
 constexpr size_t   kFrameBytes        = 48;
+constexpr size_t   kLongFrameBytes    = 255;    // fast settings: fewer gaps between frames
 constexpr size_t   kCommandBytes      = 110;    // signed command in a relayed APRS message
 
 // "<", 0xFF, then a type that no receiver decodes: neither text (01), native
@@ -44,18 +50,32 @@ inline uint32_t airtimeMs(uint8_t sf, uint32_t bandwidthHz, uint8_t codingRate, 
     return uint32_t((quarterSymbols * symbolUs / 4 + 999) / 1000);
 }
 
+inline size_t frameBytes(uint8_t sf, uint32_t bandwidthHz, uint8_t codingRate) {
+    const uint32_t ms = airtimeMs(sf, bandwidthHz, codingRate, kLongFrameBytes);
+    return ms > 0 && ms <= 500 ? kLongFrameBytes : kFrameBytes;
+}
+
+struct Radio {
+    uint32_t frequencyHz = 0, bandwidthHz = 0;      // 0: service setting
+    uint8_t  sf = 0;
+    bool custom() const { return frequencyHz != 0; }
+};
+constexpr uint8_t kCustomCodingRate = 5;
+
 struct Plan {
     uint32_t on = kDefaultOn, off = kDefaultOff, total = kDefaultTotal;     // seconds
+    Radio radio;
 };
 
 // Fixed content: callsign, tactical name, frame number.
-inline std::string frame(const std::string& callsign, const std::string& tactical, uint32_t number) {
+inline std::string frame(const std::string& callsign, const std::string& tactical, uint32_t number,
+                         size_t bytes = kFrameBytes) {
     std::string out = "<\xff";
     out += char(kFrameType);
     out += callsign.substr(0, 9);
     if (!tactical.empty()) out += " " + tactical.substr(0, 9);
     out += " RF TEST " + std::to_string(number) + " ";
-    while (out.size() < kFrameBytes) out += 'U';
+    while (out.size() < bytes) out += 'U';
     return out;
 }
 
@@ -64,14 +84,22 @@ public:
     enum State { IDLE, ARMED, BURST, SILENCE };
 
     // Air times on the service profile: one test frame as transmitted, one
-    // signed command as received.
-    void setAirtimes(uint32_t testFrameMs, uint32_t commandMs) {
-        frameMs = testFrameMs;
+    // signed command as received. While idle only.
+    void setAirtimes(uint32_t testFrameMs, uint32_t commandMs, size_t testFrameBytes = kFrameBytes) {
+        serviceFrameMs = testFrameMs;
+        serviceBytes = testFrameBytes;
         commandMs_ = commandMs;
     }
 
+    // Whether the board can transmit on a radio setting.
+    void setRadioCheck(uint32_t serviceFrequencyHz, bool (*supported)(const Radio&)) {
+        serviceHz = serviceFrequencyHz;
+        radioSupported = supported;
+    }
+
     // Shortest silence in which a relayed command arrives whole although its
-    // sender does not know when the silence begins.
+    // sender does not know when the silence begins. Shorter ones are allowed
+    // on request, never by default.
     uint32_t minimumOff() const { return (2 * commandMs_ + 1000 + 999) / 1000; }
 
     bool busy() const { return state != IDLE; }
@@ -96,17 +124,30 @@ public:
             return "TEST BAD COMMAND";
         }
         if (next.total > kMaxTotalSeconds) return "TEST MAX TOTAL=" + std::to_string(kMaxTotalSeconds);
-        if (next.on == 0 || next.on > next.total) return "TEST BAD COMMAND";
-        if (next.on * 1000 < frameMs) return "TEST MIN ON=" + std::to_string((frameMs + 999) / 1000);
-        if (next.off < minimumOff()) return "TEST MIN OFF=" + std::to_string(minimumOff());
+        if (next.on == 0 || next.off == 0 || next.on > next.total) return "TEST BAD COMMAND";
+        if (next.on > kMaxOnSeconds) return "TEST MAX ON=" + std::to_string(kMaxOnSeconds);
+        uint32_t nextMs = serviceFrameMs;
+        size_t nextBytes = serviceBytes;
+        if (next.radio.custom()) {
+            const Radio& r = next.radio;
+            const uint32_t shift = r.frequencyHz > serviceHz ? r.frequencyHz - serviceHz : serviceHz - r.frequencyHz;
+            if (shift > kMaxShiftHz) return "TEST MAX SHIFT=" + std::to_string(kMaxShiftHz / 1000000) + "MHZ";
+            if (!radioSupported || !radioSupported(r)) return "TEST BAD RADIO";
+            nextBytes = RF_TEST::frameBytes(r.sf, r.bandwidthHz, kCustomCodingRate);
+            nextMs = airtimeMs(r.sf, r.bandwidthHz, kCustomCodingRate, nextBytes);
+        }
+        if (next.on * 1000 < nextMs) return "TEST MIN ON=" + std::to_string((nextMs + 999) / 1000);
         if (refusal) return refusal;
         plan = next;
+        frameMs = nextMs;
+        bytes = nextBytes;
         state = ARMED;
         since = quietSince = now;
         frames = 0;
         wasAnswering = false;
         return "TEST BURST " + std::to_string(plan.on) + "/" + std::to_string(plan.off) +
-               " TOTAL=" + std::to_string(plan.total);
+               " TOTAL=" + std::to_string(plan.total) +
+               (plan.off < minimumOff() ? " NO REMOTE STOP" : "");
     }
 
     std::string status(uint32_t now) const {
@@ -159,12 +200,16 @@ public:
 
     uint32_t frameNumber() const { return frames + 1; }
     uint32_t framesSent() const { return frames; }
+    size_t frameSize() const { return bytes; }
+    const Radio& radio() const { return plan.radio; }
     const char* lastEnd() const { return end; }
 
 private:
     State state = IDLE;
     Plan plan;
-    uint32_t frameMs = 0, commandMs_ = 0;
+    uint32_t frameMs = 0, commandMs_ = 0, serviceFrameMs = 0, serviceHz = 0;
+    size_t bytes = kFrameBytes, serviceBytes = kFrameBytes;
+    bool (*radioSupported)(const Radio&) = nullptr;
     uint32_t since = 0, quietSince = 0, startedAt = 0, frames = 0;
     bool wasAnswering = false;
     const char* end = "none";
@@ -183,21 +228,32 @@ private:
         return text;
     }
 
-    // Exactly three numbers of one to three digits.
+    // Three numbers of one to three digits, then none or all of the radio
+    // setting: frequency (up to seven digits), bandwidth, SF.
     static bool parse(const std::string& text, Plan& out) {
-        uint32_t values[3] = {};
+        uint32_t values[6] = {};
         size_t at = 0;
-        for (int i = 0; i < 3; ++i) {
+        int count = 3;
+        for (int i = 0; i < count; ++i) {
             size_t digits = 0;
             while (at < text.size() && text[at] >= '0' && text[at] <= '9') {
                 values[i] = values[i] * 10 + uint32_t(text[at++] - '0');
-                if (++digits > 3) return false;
+                if (++digits > (i == 3 ? 7U : 3U)) return false;
             }
             if (digits == 0) return false;
-            if (i < 2 && (at >= text.size() || text[at++] != ',')) return false;
+            if (i == 2 && at < text.size()) count = 6;
+            if (i < count - 1 && (at >= text.size() || text[at++] != ',')) return false;
         }
         if (at != text.size()) return false;
         out.on = values[0]; out.off = values[1]; out.total = values[2];
+        if (count == 6) {
+            const uint32_t khz = values[4];
+            if (values[3] == 0 || (khz != 62 && khz != 125 && khz != 250 && khz != 500) ||
+                values[5] < 5 || values[5] > 12) return false;
+            out.radio.frequencyHz = values[3] * 1000;
+            out.radio.bandwidthHz = khz == 62 ? 62500 : khz * 1000;
+            out.radio.sf = uint8_t(values[5]);
+        }
         return true;
     }
 };

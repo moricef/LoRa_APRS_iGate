@@ -56,8 +56,9 @@ int main() {
             same(e.process(bad, 0, nullptr), "TEST BAD COMMAND");
             check(!e.busy(), "refused command starts nothing");
         }
-        same(e.process("BURST,5,10,181", 0, nullptr), "TEST MAX TOTAL=180");
-        same(e.process("BURST,5,4,30", 0, nullptr), "TEST MIN OFF=5");
+        same(e.process("BURST,5,10,301", 0, nullptr), "TEST MAX TOTAL=300");
+        same(e.process("BURST,11,10,30", 0, nullptr), "TEST MAX ON=10");
+        same(e.process("BURST,5,0,30", 0, nullptr), "TEST BAD COMMAND");
         same(e.process("BURST,5,10,30", 0, "TEST REFUSED OTA"), "TEST REFUSED OTA");
         same(e.process("?", 0, nullptr), "TEST OFF");
         same(e.process("STOP", 0, nullptr), "TEST NOT RUNNING");
@@ -86,12 +87,40 @@ int main() {
         check(r.starts.back() + 1000 - r.starts[0] <= 30000, "nothing after the total");
         check(!e.poll(r.endedAt + 500000, false, false), "nothing later");
     }
-    // Longest test stays within the limit.
+    // Longest test stays within the limit, with 1 s silences: 9 s on, 1 s off.
     {
         Engine e = simple();
-        e.process("BURST,180,5,180", 0, nullptr);
+        same(e.process("BURST,9,1,300", 0, nullptr), "TEST BURST 9/1 TOTAL=300 NO REMOTE STOP");
         Run r = run(e, 0, 600000, 1000);
-        check(r.starts.back() + 1000 - r.starts[0] <= 180000, "180 s limit");
+        check(!e.busy() && r.starts.back() + 1000 - r.starts[0] <= 300000, "300 s limit");
+        check(r.starts.size() == 270, "9 frames in each of 30 cycles, got " + std::to_string(r.starts.size()));
+        same(e.process("BURST,5,5,30", 0, nullptr), "TEST BURST 5/5 TOTAL=30");
+    }
+    // Another radio setting: checked, then used for the frame size and timing.
+    {
+        Engine e = simple();
+        e.setRadioCheck(433775000, nullptr);
+        same(e.process("BURST,5,10,30,433775,500,7", 0, nullptr), "TEST BAD RADIO");       // no check set
+        e.setRadioCheck(433775000, [](const RF_TEST::Radio& r) { return r.sf >= 7; });
+        for (const char* bad : {"BURST,5,10,30,433775", "BURST,5,10,30,433775,500", "BURST,5,10,30,433775,500,7,1",
+                                "BURST,5,10,30,433.775,500,7", "BURST,5,10,30,433775,100,7", "BURST,5,10,30,433775,500,4",
+                                "BURST,5,10,30,433775,500,13", "BURST,5,10,30,0,500,7", "BURST,5,10,30,43377500,500,7"})
+            same(e.process(bad, 0, nullptr), "TEST BAD COMMAND");
+        same(e.process("BURST,5,10,30,443776,500,7", 0, nullptr), "TEST MAX SHIFT=10MHZ");
+        same(e.process("BURST,5,10,30,423774,500,7", 0, nullptr), "TEST MAX SHIFT=10MHZ");
+        same(e.process("BURST,5,10,30,433775,500,5", 0, nullptr), "TEST BAD RADIO");
+        same(e.process("BURST,1,10,30,433775,62,12", 0, nullptr), "TEST MIN ON=5");
+        check(!e.busy() && !e.radio().custom(), "refused settings leave nothing behind");
+        same(e.process("BURST,9,1,200,434500,500,7", 0, nullptr), "TEST BURST 9/1 TOTAL=200 NO REMOTE STOP");
+        check(e.radio().frequencyHz == 434500000 && e.radio().bandwidthHz == 500000 && e.radio().sf == 7, "setting kept");
+        check(e.frameSize() == RF_TEST::kLongFrameBytes, "long frames on a fast setting");
+        check(RF_TEST::frame("N0CALL-10", "TESTSITE", 7, e.frameSize()).size() == RF_TEST::kLongFrameBytes, "long frame size");
+        e.stop("test");
+        e.process("BURST,5,10,30,433775,62,7", 0, nullptr);
+        check(e.radio().bandwidthHz == 62500, "62.5 kHz");
+        e.stop("test");
+        e.process("BURST", 0, nullptr);
+        check(!e.radio().custom() && e.frameSize() == RF_TEST::kFrameBytes, "service setting again");
     }
     // Stop during a silence, repeated commands, status.
     {

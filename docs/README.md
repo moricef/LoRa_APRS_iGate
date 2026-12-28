@@ -104,6 +104,7 @@ spécification actuelle.
 | 26 décembre 2026 | [Essai radio par rafales commandé à distance](tests/2026-12-26/ESSAI_RF_RAFALES_fr.md) · arrêt automatique et sur ordre, service suspendu, redémarrage |
 | 26 décembre 2026 | [Une image envoyée une seule fois à deux stations](tests/2026-12-26/DIFFUSION_GROUPE_fr.md) · réparation par parité, puis fin de mise à jour station par station |
 | 26 décembre 2026 | [Correctif installé à travers deux relais](tests/2026-12-26/DELTA_CHAINE_fr.md) · TTGO en table P2, réponses perdues, retours automatiques, puis installation confirmée |
+| 28 décembre 2026 | [Essai radio par rafales : durées, silences courts et autre réglage radio](tests/2026-12-28/ESSAI_RF_REGLAGES_fr.md) · fréquence, largeur et SF au choix, retour au réglage habituel |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans

@@ -877,15 +877,27 @@ namespace LoRa_Utils {
 
     // Transmission test (see rf_test_engine.h): frames follow one another
     // without waiting for a free channel.
-    bool sendTestFrame(const uint8_t* frame, size_t size) {
-        if (!Config.loramodule.txActive || otaFastProfile) return false;
-        changeFreqTx();
-        const int state = radio.transmit(const_cast<uint8_t*>(frame), size);
-        if (state != RADIOLIB_ERR_NONE) Serial.printf("[LORA] Test frame transmit error %d\n", state);
+    bool beginTestBurst(uint32_t frequencyHz, uint32_t bandwidthHz, uint8_t sf, uint8_t codingRate) {
+        if (frequencyHz == 0) { changeFreqTx(); return true; }
+        return radio.standby() == RADIOLIB_ERR_NONE &&
+               radio.setFrequency(frequencyHz / 1000000.0f) == RADIOLIB_ERR_NONE &&
+               radio.setSpreadingFactor(sf) == RADIOLIB_ERR_NONE &&
+               radio.setCodingRate(codingRate) == RADIOLIB_ERR_NONE &&
+               radio.setBandwidth(bandwidthHz / 1000.0f) == RADIOLIB_ERR_NONE;
+    }
+
+    void endTestBurst() {
+        radio.standby();
         changeFreqRx();
         operationDone = false;
         transmitFlag = false;
         radio.startReceive();
+    }
+
+    bool sendTestFrame(const uint8_t* frame, size_t size) {
+        if (!Config.loramodule.txActive || otaFastProfile) return false;
+        const int state = radio.transmit(const_cast<uint8_t*>(frame), size);
+        if (state != RADIOLIB_ERR_NONE) Serial.printf("[LORA] Test frame transmit error %d\n", state);
         return state == RADIOLIB_ERR_NONE;
     }
 
