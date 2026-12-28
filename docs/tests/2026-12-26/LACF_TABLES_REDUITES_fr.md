@@ -112,7 +112,34 @@ la RFC 8259 interdit. Une position Mic-E contenant l’octet `1C` rendait
 BALEST, dont la liste contenant une telle trame est lue par un analyseur strict.
 La correction de la bibliothèque est proposée dans sa PR n° 2235.
 
+## Même trafic en texte et en LACF, 28 décembre 2026
+
+Heltec V3.2 (GENATX) vers TTGO P2 (BALEST), 433,775 MHz, SF12, 125 kHz, 20 dBm,
+dans la même pièce. Cinq types de paquets, quatre envois chacun dans chaque
+format, dans l’ordre texte, LACF, LACF, texte. Un paquet compte comme reçu si
+son texte TNC2 est identique à celui émis.
+
+| Format | Reçus à l’identique |
+|---|---:|
+| Texte | 19 sur 20 |
+| LACF | 20 sur 20 |
+
+La cause de la perte en texte n’est pas établie ; la fréquence portait aussi le
+trafic habituel. L’écart d’un paquet ne montre pas une meilleure réception.
+
+| Paquet | Texte | LACF | Temps d’antenne en moins |
+|---|---:|---:|---:|
+| Météo | 91 octets, 3 777 ms | 54 octets, 2 466 ms | 35 % |
+| Position non compressée, commentaire | 92 octets, 3 777 ms | 63 octets, 2 793 ms | 26 % |
+| Position compressée, commentaire | 67 octets, 2 957 ms | 56 octets, 2 630 ms | 11 % |
+| Statut | 70 octets, 2 957 ms | 64 octets, 2 793 ms | 6 % |
+| Message en français | 87 octets, 3 613 ms | 81 octets, 3 449 ms | 5 % |
+| Total des cinq | 17 081 ms | 14 131 ms | 17 % |
+
+Durées calculées à partir de la longueur réellement émise. En LACF, la durée
+mesurée par la carte dépasse le calcul de 9 à 10 ms.
+
 ## Limites
 
-Une seule passe par cas et par essai, à courte distance. La QRP Labs, la réception par un
+Essais à courte distance : la portée en LACF n’a pas été mesurée. La QRP Labs, la réception par un
 autre logiciel LACF et le fonctionnement prolongé n’ont pas été essayés.
