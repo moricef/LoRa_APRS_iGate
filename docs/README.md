@@ -105,6 +105,7 @@ spécification actuelle.
 | 26 décembre 2026 | [Une image envoyée une seule fois à deux stations](tests/2026-12-26/DIFFUSION_GROUPE_fr.md) · réparation par parité, puis fin de mise à jour station par station |
 | 26 décembre 2026 | [Correctif installé à travers deux relais](tests/2026-12-26/DELTA_CHAINE_fr.md) · TTGO en table P2, réponses perdues, retours automatiques, puis installation confirmée |
 | 28 décembre 2026 | [Essai radio par rafales : durées, silences courts et autre réglage radio](tests/2026-12-28/ESSAI_RF_REGLAGES_fr.md) · fréquence, largeur et SF au choix, retour au réglage habituel |
+| 29 décembre 2026 | [Réponses de page perdues en liaison directe](tests/2026-12-29/REPONSES_PERDUES_DIRECT_fr.md) · 11 % des réponses masquées, aucune perte de liaison, installation confirmée |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans
