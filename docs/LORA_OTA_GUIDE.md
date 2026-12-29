@@ -180,7 +180,7 @@ PY
 
 Firmware from pre-release `fw-ota2.3-20261215` or later checks images signed
 with the operator's Ed25519 key. Keys are installed locally, or over LoRa
-with firmware from the `experiment/lora-ota` branch from commit `c1e340c` on
+with firmware 4.0.2RXT-OTA2.4 or later
 (see section 10, *Settings and keys over LoRa*):
 
 - **WebUI**, *Operator signing keys (radio updates)* (*Radio update signing keys* up to OTA2.10): enter the key id and the
@@ -468,7 +468,7 @@ launching it.
 
 ### Settings and keys over LoRa
 
-From commit `c1e340c` of `experiment/lora-ota`, the station accepts two more
+From firmware 4.0.2RXT-OTA2.4 on, the station accepts two more
 families of commands. They must be signed and received over LoRa: an
 unsigned command, or one received from APRS-IS, gets `AUTH REQUIRED`. In
 Graywolf, the **Remote settings** part of the conversation's ⚡ drawer sends

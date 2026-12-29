@@ -37,7 +37,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix='ota-guide-') as folder:
             tmp = Path(folder)
             style = tmp / 'style.html'
-            style.write_text(STYLE + ("<style>html {font-size:9.5pt} body {padding:0} h1 {font-size:19pt; margin-top:0} h2 {font-size:12pt; margin-top:12pt} figure {margin:8pt 0} figure img {max-width:70%} figcaption {font-size:8pt}</style>" if 'OPERATOR' in stem else ''))
+            style.write_text(STYLE + ("<style>@page {margin:11mm 14mm 13mm} html {font-size:9.2pt} body {padding:0} h1 {font-size:16pt; margin:0 0 4pt} h2 {font-size:11.5pt; margin:8pt 0 3pt} p {margin:4pt 0} ol {margin:3pt 0} li {margin:1.5pt 0} th,td {padding:3pt 5pt} table {font-size:8.6pt; margin:4pt 0}</style>" if 'OPERATOR' in stem else ''))
             html = tmp / 'guide.html'
             subprocess.run(['pandoc', str(source), '--standalone', '--section-divs',
                             '--metadata', 'lang=' + lang,
