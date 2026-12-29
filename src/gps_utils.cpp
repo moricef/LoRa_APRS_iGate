@@ -109,6 +109,12 @@ namespace GPS_Utils {
         double          goodLongitude       = 0.0;
         uint32_t        lastRead            = 0;
 
+        portMUX_TYPE    statusMux           = portMUX_INITIALIZER_UNLOCKED;
+        Status          shared;
+        uint32_t        lastSentence        = 0;
+        uint32_t        lastPosition        = 0;
+        uint32_t        lastClock           = 0;
+
         #ifdef GPS_PPS_PIN
             portMUX_TYPE        ppsMux      = portMUX_INITIALIZER_UNLOCKED;
             volatile int64_t    ppsTime     = 0;
@@ -138,13 +144,53 @@ namespace GPS_Utils {
             #else
                 const int64_t now = GPS_Fix::timeNow(epoch, false, 0);
             #endif
-            if (now > 0) NTP_Utils::setFromGPS(now);
+            if (now <= 0) return;
+            NTP_Utils::setFromGPS(now);
+            portENTER_CRITICAL(&statusMux);
+            shared.clockSet = true;
+            lastClock       = millis();
+            portEXIT_CRITICAL(&statusMux);
         }
 
         bool goodFix() {
             return GPS_Fix::isGood(gps.location.isValid(), gps.location.age(), gps.satellites.value(), gps.hdop.hdop(), gps.location.lat(), gps.location.lng());
         }
     #endif
+
+    #ifdef HAS_GPS
+        void shareStatus(bool good) {
+            const uint32_t  satellites  = gps.satellites.isValid() ? gps.satellites.value() : 0;
+            const float     hdop        = gps.hdop.isValid() ? gps.hdop.hdop() : 0.0f;
+            const uint32_t  now         = millis();
+            const uint32_t  age         = good ? gps.location.age() : 0;
+            portENTER_CRITICAL(&statusMux);
+            shared.receiving    = true;
+            shared.satellites   = satellites;
+            shared.hdop         = hdop;
+            lastSentence        = now;
+            if (good) {
+                shared.positionKnown    = true;
+                shared.latitude         = goodLatitude;
+                shared.longitude        = goodLongitude;
+                lastPosition            = now - age;
+            }
+            portEXIT_CRITICAL(&statusMux);
+        }
+    #endif
+
+    Status status() {
+        Status copy;
+        #ifdef HAS_GPS
+            portENTER_CRITICAL(&statusMux);
+            copy                    = shared;
+            const uint32_t now      = millis();
+            copy.receiving          = copy.receiving && now - lastSentence < 10000;
+            copy.positionAgeMs      = now - lastPosition;
+            copy.clockAgeMs         = now - lastClock;
+            portEXIT_CRITICAL(&statusMux);
+        #endif
+        return copy;
+    }
 
     void setup() {
         #ifdef HAS_GPS
@@ -168,10 +214,15 @@ namespace GPS_Utils {
             const bool fresh = millis() - lastRead < 100;
             lastRead = millis();
             while (gpsSerial.available() > 0) {
-                if (!gps.encode(gpsSerial.read()) || !goodFix()) continue;
-                goodLatitude    = gps.location.lat();
-                goodLongitude   = gps.location.lng();
-                positionKnown   = true;
+                if (!gps.encode(gpsSerial.read())) continue;
+                const bool good = goodFix();
+                if (good) {
+                    goodLatitude    = gps.location.lat();
+                    goodLongitude   = gps.location.lng();
+                    positionKnown   = true;
+                }
+                shareStatus(good);
+                if (!good) continue;
                 if (gps.date.isUpdated()) {     // RMC sentence: date and time together
                     gps.date.value();
                     if (fresh) updateClock();

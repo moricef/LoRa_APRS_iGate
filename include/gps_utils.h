@@ -24,6 +24,19 @@
 
 namespace GPS_Utils {
 
+    // Copy of the receiver state for the WebUI, which runs in another task.
+    struct Status {
+        bool        receiving       = false;    // valid sentences within the last 10 seconds
+        uint32_t    satellites      = 0;
+        float       hdop            = 0.0f;
+        bool        positionKnown   = false;
+        double      latitude        = 0.0;
+        double      longitude       = 0.0;
+        uint32_t    positionAgeMs   = 0;
+        bool        clockSet        = false;
+        uint32_t    clockAgeMs      = 0;        // since GPS time last checked the clock
+    };
+
     String  getiGateLoRaBeaconPacket();
     void    generateBeacons();
     String  buildDistanceAndComment(float latitude, float longitude, const String& comment);
@@ -33,6 +46,7 @@ namespace GPS_Utils {
     bool    hasPosition();
     double  latitude();
     double  longitude();
+    Status  status();
 
 }
 

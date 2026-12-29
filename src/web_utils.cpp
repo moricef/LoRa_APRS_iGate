@@ -29,6 +29,9 @@
 #include "map_utils.h"
 #include "display.h"
 #include "utils.h"
+#include "gps_utils.h"
+#include "ntp_utils.h"
+#include "board_pinout.h"
 #include "lora_utils.h"
 #include "aprs_telemetry_rx.h"
 #include "sd_utils.h"
@@ -205,6 +208,41 @@ namespace WEB_Utils {
         String responseBody;
         serializeJson(data, responseBody);
         request->send(200, "application/json", responseBody);
+    }
+
+    void handleGnss(AsyncWebServerRequest *request) {
+        if(Config.webadmin.active && !request->authenticate(Config.webadmin.username.c_str(), Config.webadmin.password.c_str()))
+            return request->requestAuthentication();
+
+        JsonDocument data;
+
+        #ifdef HAS_GPS
+            data["receiver"]    = true;
+        #else
+            data["receiver"]    = false;
+        #endif
+        #ifdef GPS_PPS_PIN
+            data["pps"]         = true;
+        #else
+            data["pps"]         = false;
+        #endif
+        const GPS_Utils::Status gnss = GPS_Utils::status();
+        data["active"]          = Config.beacon.gpsActive && Config.digi.ecoMode != 1;
+        data["receiving"]       = gnss.receiving;
+        data["satellites"]      = gnss.satellites;
+        data["hdop"]            = gnss.hdop;
+        if (gnss.positionKnown) {
+            data["latitude"]        = gnss.latitude;
+            data["longitude"]       = gnss.longitude;
+            data["position_age_ms"] = gnss.positionAgeMs;
+        }
+        if (gnss.clockSet) data["clock_age_ms"] = gnss.clockAgeMs;
+        data["time"]            = NTP_Utils::getFormatedTime();
+
+        String buffer;
+        serializeJson(data, buffer);
+
+        request->send(200, "application/json", buffer);
     }
 
     void handleReceivedPackets(AsyncWebServerRequest *request) {
@@ -750,6 +788,7 @@ namespace WEB_Utils {
             server.on("/", HTTP_GET, handleHome);
             server.on("/status", HTTP_GET, handleStatus);
             server.on("/received-packets.json", HTTP_GET, handleReceivedPackets);
+            server.on("/gnss.json", HTTP_GET, handleGnss);
             server.on("/rxt.json", HTTP_GET, handleRxtDashboard);
             server.on("/aprs-telemetry.json", HTTP_GET, handleAprsTelemetry);
             server.on("/api/v1/aprs/stream", HTTP_GET, APRS_JSON_Utils::handleStream);

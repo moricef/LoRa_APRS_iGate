@@ -1625,3 +1625,59 @@ form.addEventListener("invalid", function (event) {
         }, 0);
     }
 }, true);
+
+
+/* ---------- GNSS receiver state ---------- */
+
+function gnssAge(ms) {
+    if (ms < 1000) return "less than 1 s ago";
+    if (ms < 120000) return Math.round(ms / 1000) + " s ago";
+    if (ms < 7200000) return Math.round(ms / 60000) + " min ago";
+    return Math.round(ms / 3600000) + " h ago";
+}
+
+// Rows of the GNSS table, or null when the board has no receiver.
+function gnssRows(gnss) {
+    if (!gnss.receiver) return null;
+    if (!gnss.active) return [["Receiver", "Off (GPS setting in Beaconing, or Eco Mode)"]];
+    const rows = [["Receiver", gnss.receiving ? "Receiving data" : "No data from the receiver"]];
+    if (gnss.receiving) {
+        rows.push(["Satellites", String(gnss.satellites) + (gnss.satellites < 6 ? " (6 needed)" : "")]);
+        rows.push(["HDOP", gnss.hdop > 0 && gnss.hdop < 99 ? gnss.hdop.toFixed(1) + (gnss.hdop > 5 ? " (5 or less needed)" : "") : "none"]);
+    }
+    if (gnss.latitude === undefined) {
+        rows.push(["Position", "None yet: no position beacon until the first good one"]);
+    } else {
+        rows.push(["Position", gnss.latitude.toFixed(5) + ", " + gnss.longitude.toFixed(5)]);
+        rows.push(["Position age", gnssAge(gnss.position_age_ms)]);
+    }
+    if (gnss.clock_age_ms !== undefined) {
+        rows.push(["Clock", gnss.time + ", set by GPS" + (gnss.pps ? " (PPS)" : "") + ", checked " + gnssAge(gnss.clock_age_ms)]);
+    } else {
+        rows.push(["Clock", gnss.time ? gnss.time + ", set by the Internet (NTP)" : "Not set"]);
+    }
+    return rows;
+}
+
+function fetchGnss() {
+    const box = document.getElementById("gnss");
+    if (!box || document.hidden || !document.getElementById("sec-station").classList.contains("active")) return;
+    fetch("/gnss.json?_t=" + Date.now())
+    .then((response) => response.json())
+    .then((gnss) => {
+        const rows = gnssRows(gnss);
+        box.classList.toggle("d-none", rows === null);
+        if (rows === null) return;
+        const body = box.querySelector("tbody");
+        body.innerHTML = "";
+        rows.forEach(([name, value]) => {
+            const row = body.insertRow();
+            row.insertCell().textContent = name;
+            row.insertCell().textContent = value;
+        });
+    })
+    .catch((err) => console.error("Failed to load the GNSS state", err));
+}
+
+fetchGnss();
+setInterval(fetchGnss, 5000);

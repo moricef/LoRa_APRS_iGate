@@ -23,6 +23,12 @@ compte, elles retardaient l'horloge de 103 ms ; elles sont ignorées.
 Sans heure Internet, 36 impulsions comparées à l'horloge du PC (USB) : écart médian de 2,5 ms. Le PC
 avait lui-même 11 à 12 ms de retard sur deux serveurs NTP.
 
+## Page web
+
+La page « Station » affiche l'état du récepteur : satellites, HDOP, position et son âge, source de
+l'heure. Les cartes sans récepteur n'affichent pas cet encart. Vérifié sur la carte avec 5 satellites,
+donc sans position retenue, et par test pour les autres cas.
+
 ## Limites
 
 - L'heure n'a été mesurée que sur cette carte. Sans signal PPS, elle retarde du temps d'envoi de la
