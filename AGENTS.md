@@ -35,11 +35,11 @@ jour.
 
 ## Branche de travail
 
-Consigne de l'utilisateur, 9 décembre 2026 : la branche de travail du
-firmware est `experiment/lora-ota`, dans le worktree
-`../LoRa_APRS_iGate-ota`. Ce n'est plus `rxt`. Les corrections et évolutions
-du firmware se font sur `experiment/lora-ota`, d'où proviennent les firmwares
-publiés et installés. Ne reporter un changement sur `rxt` que sur demande
+Consigne de l'utilisateur, 29 décembre 2026 : la branche de travail du
+firmware est `experiment/lacf-ota29`, qui réunit LACF et l'OTA radio. Elle
+remplace `experiment/lora-ota`, dont elle contient tous les commits. Les
+corrections et évolutions du firmware se font sur `experiment/lacf-ota29`. Ne
+reporter un changement sur `experiment/lora-ota` ou `rxt` que sur demande
 explicite de l'utilisateur.
 
 ## Validation des évolutions OTA radio
