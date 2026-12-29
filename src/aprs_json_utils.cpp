@@ -82,6 +82,8 @@ String hardwareName() {
     return "Heltec WiFi LoRa 32 V3.2";
 #elif defined(LIGHTGATEWAY_PLUS_1_0)
     return "QRP Labs LightGateway Plus 1.0";
+#elif defined(TTGO_T_BEAM_1W)
+    return "LilyGo T-Beam 1W";
 #elif defined(ESP32S3)
     return "ESP32-S3";
 #elif defined(ESP32C3)

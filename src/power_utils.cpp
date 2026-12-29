@@ -292,6 +292,16 @@ namespace POWER_Utils {
             vext_ctrl_ON();
         #endif
 
+        #ifdef FAN_PIN
+            pinMode(FAN_PIN, OUTPUT);
+            digitalWrite(FAN_PIN, HIGH);
+        #endif
+
+        #ifdef GPS_WAKEUP_PIN
+            pinMode(GPS_WAKEUP_PIN, OUTPUT);
+            digitalWrite(GPS_WAKEUP_PIN, Config.beacon.gpsActive && Config.digi.ecoMode != 1 ? HIGH : LOW);
+        #endif
+
         #ifdef HAS_GPS
             if (Config.beacon.gpsActive && Config.digi.ecoMode != 1) activateGPS();
         #endif

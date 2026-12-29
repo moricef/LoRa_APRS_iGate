@@ -139,6 +139,8 @@ namespace LoRa_Utils {
             return power;
         #elif (defined(HAS_SX1268) || defined(HAS_SX1262)) && !defined(HAS_1W_LORA)
             return constrain(requested, -11, 20);           // the chip receives power + 2, within -9 to 22 dBm
+        #elif defined(RADIO_MAX_POWER)
+            return constrain(requested, -9, RADIO_MAX_POWER);
         #else
             return constrain(requested, -9, 22);            // SX126x / LLCC68 driving a 1 W module directly
         #endif
@@ -429,6 +431,13 @@ namespace LoRa_Utils {
             digitalWrite(RADIO_VCC_PIN,HIGH);
             loraSPI.begin(RADIO_SCLK_PIN, RADIO_MISO_PIN, RADIO_MOSI_PIN, RADIO_CS_PIN);
         #else
+            #ifdef TTGO_T_BEAM_1W
+                pinMode(SPI_SHARED_CS_PIN, OUTPUT);
+                digitalWrite(SPI_SHARED_CS_PIN, HIGH);
+                pinMode(RADIO_VCC_PIN, OUTPUT);
+                digitalWrite(RADIO_VCC_PIN, HIGH);
+                delay(10);
+            #endif
             SPI.begin(RADIO_SCLK_PIN, RADIO_MISO_PIN, RADIO_MOSI_PIN);
         #endif
         #ifdef RADIO_ANT_SW_PIN     // RAK3312 antenna switch needs power
@@ -441,6 +450,8 @@ namespace LoRa_Utils {
         #endif
         #if (defined(RADIO_RXEN) && defined(RADIO_TXEN))    // before begin() so RF switch is driven from start (Ebyte E22/E32 1W, QRP Labs LightGateway)
             radio.setRfSwitchPins(RADIO_RXEN, RADIO_TXEN);
+        #elif defined(RADIO_RXEN) && defined(RADIO_DIO2_RF_SWITCH)
+            radio.setRfSwitchPins(RADIO_RXEN, RADIOLIB_NC);
         #endif
         int state = radio.begin(freq);
         if (state != RADIOLIB_ERR_NONE) {
@@ -487,7 +498,7 @@ namespace LoRa_Utils {
             radio.setRxBoostedGainMode(true);
         #endif
 
-        #if defined(HAS_TCXO) && !defined(HAS_1W_LORA)
+        #if (defined(HAS_TCXO) && !defined(HAS_1W_LORA)) || defined(RADIO_DIO2_RF_SWITCH)
             radio.setDio2AsRfSwitch();
         #endif
         #ifdef HAS_TCXO
@@ -780,6 +791,9 @@ namespace LoRa_Utils {
     static bool otaRendezvous=false,otaInnerFast=false,otaProfileKnown=true;
     static labota::RadioProfile otaRendezvousProfile,otaAppliedProfile;
     bool otaProfileSupported(const labota::RadioProfile& p) {
+#ifdef RADIO_MAX_POWER
+        if(p.power>RADIO_MAX_POWER)return false;
+#endif
 #if defined(HAS_SX1278)
         return p.valid(labota::RadioChip::SX1278);
 #elif defined(HAS_SX1276)

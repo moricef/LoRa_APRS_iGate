@@ -24,9 +24,9 @@ struct WindowManifest {
             decodedSize()==other.decodedSize() && board==other.board;
     }
 };
-// Boards with an OTA build: TTGO LoRa32 V2.1, Heltec V3.2, QRP Labs LightGateway Plus.
+// Boards with an OTA build: TTGO LoRa32 V2.1, Heltec V3.2, QRP Labs LightGateway Plus, T-Beam 1W.
 inline bool knownBoard(uint32_t board) {
-    return board==0x54474732 || board==0x484C5633 || board==0x51524C50;
+    return board==0x54474732 || board==0x484C5633 || board==0x51524C50 || board==0x54423157;
 }
 struct WindowStore {
     virtual ~WindowStore()=default;
