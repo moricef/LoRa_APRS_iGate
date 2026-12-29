@@ -1,0 +1,55 @@
+# Erreur de fréquence des stations et sens du FO
+
+29 décembre 2026. But : connaître l'erreur de fréquence propre à chaque station, alors que le FO du
+RXT ne donne que l'écart entre deux stations.
+
+## Étalonnage du T-Beam 1W
+
+L'oscillateur du SX1262 fixe à la fois la fréquence émise et la durée des symboles. Un firmware de mesure
+a chronométré des trames de 240 et 24 octets (SF12, BW125, CR4/5) sur 434,500 MHz, Power 0. Leur
+différence, 215 symboles, élimine les délais fixes. Le quartz de l'ESP32 est lui-même corrigé par le PPS.
+
+| Série | Paires de trames | Quartz ESP32 | SX1262 | À 433,775 MHz |
+|---|---|---|---|---|
+| 1 | 4 | −8,3 ppm | −0,28 ppm | −120 Hz |
+| 2 | 5 | −8,9 ppm | −0,51 ppm | −220 Hz |
+
+Valeur retenue : −170 Hz, à 150 Hz près environ. Les durées d'une même série se répètent à 4 µs près ;
+l'incertitude vient surtout du quartz, qui varie de 0,6 ppm d'une série à l'autre.
+
+Le PPS s'interrompt pendant les émissions : le quartz n'est mesuré qu'avant et après.
+
+## Sens du FO
+
+Le T-Beam a reçu les trames émises par F4MLV-10 en écoutant tour à tour sur deux fréquences :
+
+| Écoute | Trames | FO |
+|---|---|---|
+| 433,775 MHz | 6 | +573 à +606 Hz |
+| 433,774 MHz | 6 | −425 à −451 Hz |
+
+Baisser le récepteur de 1 000 Hz baisse le FO d'environ 1 030 Hz : **FO = récepteur − émetteur**. Un FO
+positif signifie que l'émetteur est plus bas que le récepteur.
+
+Le sens est le même sur SX1278 : le T-Beam a reçu F4MLV-10 à +565 Hz, F4MLV-10 a reçu le T-Beam à
+−597 Hz.
+
+## Erreur de chaque station
+
+F4MLV-10 est reçue par les quatre autres stations. Avec l'erreur du T-Beam, leurs FO donnent :
+
+| Station | FO de F4MLV-10 | Erreur à 433,775 MHz | ppm |
+|---|---|---|---|
+| T-Beam 1W | +565 à +606 Hz | −170 Hz | −0,4 |
+| GENATX | +839 à +859 Hz | +100 Hz | +0,2 |
+| F4MLV-10 | | −750 Hz | −1,7 |
+| BALEST | −73 à −52 Hz | −810 Hz | −1,9 |
+| F4MLV-2 | +1 949 à +2 079 Hz | +1 250 Hz | +2,9 |
+
+Une seule station étalonnée suffit donc pour estimer l'erreur de celles qu'elle entend, sans changer leur
+firmware.
+
+## Limites
+
+- Aucune comparaison avec une référence de fréquence indépendante.
+- Mesures en intérieur, sur une soirée : ni la température ni le vieillissement n'ont été étudiés.
