@@ -82,6 +82,10 @@ namespace LoRa_Utils {
     bool    beginTestBurst(uint32_t frequencyHz,uint32_t bandwidthHz,uint8_t sf,uint8_t codingRate); // frequency 0: service setting
     bool    sendTestFrame(const uint8_t* frame,size_t size);
     void    endTestBurst();
+    // Frequency calibration (see freq_cal.h): frames at low power, SF12 125 kHz CR 4/5.
+    bool    beginCalibration(uint32_t frequencyHz);
+    bool    sendCalibrationFrame(const uint8_t* frame,size_t size);
+    void    endCalibration();
     uint32_t otaTimeOnAirMs(size_t size); // on the radio profile applied now
     bool    sendNewPacket(const String& newPacket, const RxtRxContext* rxtContext = nullptr, bool deferIfBusy = false);
     String  receivePacketFromSleep();

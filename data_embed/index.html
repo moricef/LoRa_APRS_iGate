@@ -392,6 +392,19 @@ body{background:var(--msh-bg);color:var(--msh-text);font-family:"Inter",system-u
                             </div>
                             <div class="col-lg-9 col-sm-12">
                                 <table class="table table-sm mb-0"><tbody></tbody></table>
+                                <div class="d-none mt-3" id="frequency-calibration">
+                                    <div class="input-group">
+                                        <span class="input-group-text">Transmit on</span>
+                                        <input type="number" step="any" min="0" class="form-control" id="calibration-mhz" placeholder="434.500">
+                                        <span class="input-group-text">MHz</span>
+                                        <button type="button" class="btn btn-primary">Measure frequency error</button>
+                                    </div>
+                                    <small>
+                                        Takes about 2 minutes and needs a good GNSS position. The station sends ten frames
+                                        (about 50 seconds) at low power on this frequency and does not relay meanwhile.
+                                        Choose one that is free and allowed.
+                                    </small>
+                                </div>
                             </div>
                         </div>
 

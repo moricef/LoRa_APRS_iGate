@@ -72,6 +72,7 @@ ___________________________________________________________________*/
 #include "rf_route.h"
 #include "remote_config.h"
 #include "rf_test.h"
+#include "freq_cal.h"
 #ifdef HAS_A7670
     #include "A7670_utils.h"
 #endif
@@ -137,6 +138,7 @@ void setup() {
     SD_Utils::setup();
     Utils::validateFreqs();
     GPS_Utils::setup();
+    FREQ_CAL::setup();
     STATION_Utils::loadBlacklistAndManagers();
     Utils::startupDelay();
     SLEEP_Utils::setup();
@@ -173,6 +175,7 @@ void loop() {
 
         if (isUpdatingOTA) {
             RF_TEST::stop("firmware update");
+            FREQ_CAL::stop("Stopped: firmware update");
             ElegantOTA.loop();
             return; // Don't process IGate and Digi during OTA update
         }
@@ -190,6 +193,9 @@ void loop() {
             RF_TEST::loop();
             return;
         }
+
+        FREQ_CAL::loop();
+        if (FREQ_CAL::transmitting()) return;
 
         #ifdef HAS_GPS
             if (Config.beacon.gpsActive) {

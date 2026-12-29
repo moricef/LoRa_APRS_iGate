@@ -53,3 +53,32 @@ firmware.
 
 - Aucune comparaison avec une référence de fréquence indépendante.
 - Mesures en intérieur, sur une soirée : ni la température ni le vieillissement n'ont été étudiés.
+
+## Étalonnage intégré au firmware (en cours)
+
+La mesure est ajoutée au firmware du T-Beam 1W, après l'OTA2.12 : encart GNSS de la page Station, bouton
+« Measure frequency error ». La station émet dix trames à Power 0 sur la fréquence choisie, environ
+50 secondes sans relayer, puis garde le résultat. La page RXT affiche alors, sous le FO, l'erreur de la
+station entendue directement.
+
+**Première version, dates prises par interruption : non fiable.** Quatre essais complets ont donné +0,78,
+−1,25, −0,64 et −0,48 ppm. Sur les trois derniers, suivis en détail, le quartz restait stable (−9,1 à
+−9,2 ppm), mais les durées de trames de même longueur différaient de 1 à 17 µs, 1 ppm valant 7 µs.
+
+**Version actuelle, dates prises par l'unité de capture de l'ESP32 (80 MHz).** Sur les dix trames d'un
+essai, l'écart entre trames de même longueur est de 0,3 µs au plus :
+
+| Trames | Durées, en µs de l'ESP32 |
+|---|---|
+| 240 octets | 8 528 048,75 à 8 528 049,04 |
+| 24 octets | 1 482 993,44 à 1 482 993,49 |
+
+L'essai a été arrêté avant la fin : le GPS n'avait plus de satellites pour mesurer le quartz après les trames.
+**Il n'y a donc pas encore de résultat complet avec cette version.**
+
+Le firmware ne donne pas de résultat si le PPS s'écarte de plus de 2 µs d'une seconde régulière, si le quartz
+varie de plus de 0,5 ppm, ou si des trames de même longueur diffèrent de plus de 5 µs.
+
+Reste à faire : quatre étalonnages concordants avec un bon GPS, puis la comparaison avec les −0,3 à −0,5 ppm
+du firmware de mesure. L'incertitude de 150 Hz affichée dans la page web sera revue à ce moment-là. Une valeur
+fausse (−0,48 ppm) de la première version reste en mémoire dans la carte d'essai jusqu'au prochain étalonnage.

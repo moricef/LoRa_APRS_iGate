@@ -30,6 +30,8 @@
 #include "display.h"
 #include "utils.h"
 #include "gps_utils.h"
+#include "freq_cal.h"
+#include "freq_cal_math.h"
 #include "ntp_utils.h"
 #include "board_pinout.h"
 #include "lora_utils.h"
@@ -238,11 +240,29 @@ namespace WEB_Utils {
         }
         if (gnss.clockSet) data["clock_age_ms"] = gnss.clockAgeMs;
         data["time"]            = NTP_Utils::getFormatedTime();
+        #ifdef HAS_FREQ_CAL
+            const FREQ_CAL::Status calibration = FREQ_CAL::status();
+            data["calibration"]["running"]  = calibration.running;
+            data["calibration"]["step"]     = calibration.step;
+            if (calibration.known) {
+                data["calibration"]["error_ppm"]    = calibration.errorPpm;
+                data["calibration"]["error_hz"]     = lround(calibration.errorPpm * (Config.loramodule.rxFreq / 1000000.0));
+                data["calibration"]["measured_at"]  = calibration.measuredAt;
+            }
+        #endif
 
         String buffer;
         serializeJson(data, buffer);
 
         request->send(200, "application/json", buffer);
+    }
+
+    void handleFrequencyCalibration(AsyncWebServerRequest *request) {
+        if(Config.webadmin.active && !request->authenticate(Config.webadmin.username.c_str(), Config.webadmin.password.c_str()))
+            return request->requestAuthentication();
+        const double mhz = request->hasParam("mhz", true) ? request->getParam("mhz", true)->value().toDouble() : 0.0;
+        const char* problem = mhz > 0.0 && mhz < 4000.0 ? FREQ_CAL::start(uint32_t(lround(mhz * 1000000.0))) : "Enter a frequency in MHz";
+        request->send(problem ? 409 : 200, "text/plain", problem ? problem : "Started");
     }
 
     void handleReceivedPackets(AsyncWebServerRequest *request) {
@@ -265,6 +285,7 @@ namespace WEB_Utils {
 
     void handleRxtDashboard(AsyncWebServerRequest *request) {
         JsonDocument data;
+        const FREQ_CAL::Status calibration = FREQ_CAL::status();
 
         for (size_t i = 0; i < rxtDashboardEntries.size(); i++) {
             const LoRa_Utils::RxtDashboardEntry& entry = rxtDashboardEntries[i];
@@ -275,6 +296,7 @@ namespace WEB_Utils {
             data[i]["local"]["rssi_dbm"] = entry.localRssi;
             data[i]["local"]["snr_db"]   = entry.localSnr;
             data[i]["local"]["fo_hz"]    = entry.localFo;
+            if (calibration.known) data[i]["local"]["tx_error_hz"] = FREQ_CAL::transmitterErrorHz(calibration.errorPpm, Config.loramodule.rxFreq, entry.localFo);
 
             for (size_t j = 0; j < entry.hops.size(); j++) {
                 const LoRa_Utils::RxtHopMetric& hop = entry.hops[j];
@@ -789,6 +811,7 @@ namespace WEB_Utils {
             server.on("/status", HTTP_GET, handleStatus);
             server.on("/received-packets.json", HTTP_GET, handleReceivedPackets);
             server.on("/gnss.json", HTTP_GET, handleGnss);
+            server.on("/calibrate-frequency", HTTP_POST, handleFrequencyCalibration);
             server.on("/rxt.json", HTTP_GET, handleRxtDashboard);
             server.on("/aprs-telemetry.json", HTTP_GET, handleAprsTelemetry);
             server.on("/api/v1/aprs/stream", HTTP_GET, APRS_JSON_Utils::handleStream);

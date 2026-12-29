@@ -34,6 +34,7 @@
 #include "AprsCompress.h"
 #include "rf_ota.h"
 #include "rf_test.h"
+#include "freq_cal.h"
 #include "rf_route.h"
 #include "remote_config.h"
 #include "telemetry_utils.h"
@@ -930,6 +931,23 @@ namespace LoRa_Utils {
         if (state != RADIOLIB_ERR_NONE) Serial.printf("[LORA] Test frame transmit error %d\n", state);
         return state == RADIOLIB_ERR_NONE;
     }
+
+#ifdef HAS_FREQ_CAL
+    bool beginCalibration(uint32_t frequencyHz) {
+        radio.standbyXOSC = true;       // keeps the oscillator warm between frames
+        return beginTestBurst(frequencyHz, 125000, 12, 5) && radio.setOutputPower(0) == RADIOLIB_ERR_NONE;
+    }
+
+    bool sendCalibrationFrame(const uint8_t* frame, size_t size) {
+        return radio.standby() == RADIOLIB_ERR_NONE && radio.startTransmit(const_cast<uint8_t*>(frame), size) == RADIOLIB_ERR_NONE;
+    }
+
+    void endCalibration() {
+        radio.standbyXOSC = false;
+        radio.setOutputPower(validPower(Config.loramodule.power));     // as in setup(), 1 W module
+        endTestBurst();
+    }
+#endif
 
     String packetFromRadio(uint8_t* data, size_t length) {
         // No firmware transfer may start during a transmission test.

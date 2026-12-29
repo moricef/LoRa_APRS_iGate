@@ -900,6 +900,7 @@ function loadRxtDashboard(entries) {
                 rssi_dbm: entry.local && entry.local.rssi_dbm,
                 snr_db: entry.local && entry.local.snr_db,
                 fo_hz: entry.local && entry.local.fo_hz,
+                tx_error_hz: entry.local && entry.local.tx_error_hz,
                 raw: "",
                 local: true
             },
@@ -925,7 +926,14 @@ function loadRxtDashboard(entries) {
             if (hop.has_data && Number.isFinite(Number(hop.rssi_dbm))) {
                 appendRxtCell(row, `${hop.rssi_dbm} dBm`, "rxt-value", 1);
                 appendRxtCell(row, `${Number(hop.snr_db) >= 0 ? "+" : ""}${Number(hop.snr_db).toFixed(2)} dB`, "rxt-value", 1);
-                appendRxtCell(row, `${Number(hop.fo_hz) >= 0 ? "+" : ""}${hop.fo_hz} Hz`, "rxt-value", 1);
+                const offset = appendRxtCell(row, signedHz(Number(hop.fo_hz)), "rxt-value", 1);
+                if (Number.isFinite(hop.tx_error_hz)) {     // this station is calibrated
+                    offset.appendChild(document.createElement("br"));
+                    const error = document.createElement("small");
+                    error.textContent = "error " + signedHz(hop.tx_error_hz);
+                    error.title = "Frequency error of the station heard, about 150 Hz either way";
+                    offset.appendChild(error);
+                }
                 appendRxtCell(row, hop.local ? "N/A" : `${hop.tth_ms} ms`, hop.local ? "rxt-na" : "rxt-value", 1);
             } else {
                 appendRxtCell(row, "NA", "rxt-na", 1);
@@ -1636,6 +1644,19 @@ function gnssAge(ms) {
     return Math.round(ms / 3600000) + " h ago";
 }
 
+function signedHz(hz) {
+    return (hz >= 0 ? "+" : "") + hz + " Hz";
+}
+
+function calibrationText(calibration) {
+    let text = "Not measured";
+    if (calibration.error_ppm !== undefined) {
+        text = signedHz(calibration.error_hz) + " (" + (calibration.error_ppm >= 0 ? "+" : "") + calibration.error_ppm.toFixed(2) + " ppm), about 150 Hz either way";
+        if (calibration.measured_at) text += ", measured " + new Date(calibration.measured_at * 1000).toLocaleString();
+    }
+    return calibration.step && calibration.step !== "Done" ? text + ". " + calibration.step : text;
+}
+
 // Rows of the GNSS table, or null when the board has no receiver.
 function gnssRows(gnss) {
     if (!gnss.receiver) return null;
@@ -1656,6 +1677,7 @@ function gnssRows(gnss) {
     } else {
         rows.push(["Clock", gnss.time ? gnss.time + ", set by the Internet (NTP)" : "Not set"]);
     }
+    if (gnss.calibration) rows.push(["Frequency error", calibrationText(gnss.calibration)]);
     return rows;
 }
 
@@ -1675,9 +1697,19 @@ function fetchGnss() {
             row.insertCell().textContent = name;
             row.insertCell().textContent = value;
         });
+        const calibration = document.getElementById("frequency-calibration");
+        calibration.classList.toggle("d-none", !gnss.active || !gnss.calibration);
+        calibration.querySelector("button").disabled = !!(gnss.calibration && gnss.calibration.running);
     })
     .catch((err) => console.error("Failed to load the GNSS state", err));
 }
+
+document.querySelector("#frequency-calibration button").addEventListener("click", function () {
+    fetch("/calibrate-frequency", { method: "POST", body: new URLSearchParams({ mhz: document.getElementById("calibration-mhz").value }) })
+    .then((response) => response.text())
+    .then((text) => { showToast(text); fetchGnss(); })
+    .catch((err) => console.error("Failed to start the frequency calibration", err));
+});
 
 fetchGnss();
 setInterval(fetchGnss, 5000);
