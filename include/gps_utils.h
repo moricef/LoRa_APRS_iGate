@@ -29,7 +29,10 @@ namespace GPS_Utils {
     String  buildDistanceAndComment(float latitude, float longitude, const String& comment);
 
     void    setup();
-    void    getData();
+    void    loop();     // reads the receiver, keeps the last good position and the clock
+    bool    hasPosition();
+    double  latitude();
+    double  longitude();
 
 }
 

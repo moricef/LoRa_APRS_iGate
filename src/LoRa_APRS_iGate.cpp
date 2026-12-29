@@ -168,6 +168,7 @@ void loop() {
         Utils::checkSleepByLowBatteryVoltage(1);
         SLEEP_Utils::startSleeping();
     } else {
+        GPS_Utils::loop();
         networkManager->loop();
 
         if (isUpdatingOTA) {

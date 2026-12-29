@@ -22,6 +22,8 @@
 #include "configuration.h"
 #include "board_pinout.h"
 #include "gps_utils.h"
+#include "ntp_utils.h"
+#include "gps_fix.h"
 #include "display.h"
 #include "utils.h"
 
@@ -101,19 +103,105 @@ namespace GPS_Utils {
 
     }
 
+    #ifdef HAS_GPS
+        bool            positionKnown       = false;
+        double          goodLatitude        = 0.0;
+        double          goodLongitude       = 0.0;
+        uint32_t        lastRead            = 0;
+
+        #ifdef GPS_PPS_PIN
+            portMUX_TYPE        ppsMux      = portMUX_INITIALIZER_UNLOCKED;
+            volatile int64_t    ppsTime     = 0;
+            volatile bool       ppsSteady   = false;    // the last two pulses are one second apart
+
+            void IRAM_ATTR onPps() {
+                // The slow end of the pulse, 100 ms later, raises this interrupt again many times.
+                const int64_t now = esp_timer_get_time();
+                portENTER_CRITICAL_ISR(&ppsMux);
+                const int64_t interval = now - ppsTime;
+                if (interval > 500000) {
+                    ppsSteady   = interval > 990000 && interval < 1010000;
+                    ppsTime     = now;
+                }
+                portEXIT_CRITICAL_ISR(&ppsMux);
+            }
+        #endif
+
+        void updateClock() {
+            if (gps.time.centisecond() != 0) return;
+            const int64_t epoch = GPS_Fix::toEpoch(gps.date.year(), gps.date.month(), gps.date.day(), gps.time.hour(), gps.time.minute(), gps.time.second());
+            #ifdef GPS_PPS_PIN
+                portENTER_CRITICAL(&ppsMux);
+                const int64_t pulse = ppsSteady ? ppsTime : 0;
+                portEXIT_CRITICAL(&ppsMux);
+                const int64_t now = GPS_Fix::timeNow(epoch, true, pulse == 0 ? -1 : esp_timer_get_time() - pulse);
+            #else
+                const int64_t now = GPS_Fix::timeNow(epoch, false, 0);
+            #endif
+            if (now > 0) NTP_Utils::setFromGPS(now);
+        }
+
+        bool goodFix() {
+            return GPS_Fix::isGood(gps.location.isValid(), gps.location.age(), gps.satellites.value(), gps.hdop.hdop(), gps.location.lat(), gps.location.lng());
+        }
+    #endif
+
     void setup() {
         #ifdef HAS_GPS
             if (Config.beacon.gpsActive && Config.digi.ecoMode != 1) {
+                gpsSerial.setRxBufferSize(2048);    // two seconds at 9600 baud, for the time spent transmitting
                 gpsSerial.begin(GPS_BAUD, SERIAL_8N1, GPS_TX, GPS_RX);
+                #ifdef GPS_PPS_PIN
+                    pinMode(GPS_PPS_PIN, INPUT);
+                    attachInterrupt(digitalPinToInterrupt(GPS_PPS_PIN), onPps, RISING);
+                #endif
             }
         #endif
         generateBeacons();
     }
 
-    void getData() {
-        while (gpsSerial.available() > 0) {
-            gps.encode(gpsSerial.read());
-        }
+    void loop() {
+        #ifdef HAS_GPS
+            if (!Config.beacon.gpsActive || Config.digi.ecoMode == 1) return;
+            // After a long pause (transmission, display), the waiting sentences are old:
+            // their position is still good, but not their time.
+            const bool fresh = millis() - lastRead < 100;
+            lastRead = millis();
+            while (gpsSerial.available() > 0) {
+                if (!gps.encode(gpsSerial.read()) || !goodFix()) continue;
+                goodLatitude    = gps.location.lat();
+                goodLongitude   = gps.location.lng();
+                positionKnown   = true;
+                if (gps.date.isUpdated()) {     // RMC sentence: date and time together
+                    gps.date.value();
+                    if (fresh) updateClock();
+                }
+            }
+        #endif
+    }
+
+    bool hasPosition() {
+        #ifdef HAS_GPS
+            return positionKnown;
+        #else
+            return false;
+        #endif
+    }
+
+    double latitude() {
+        #ifdef HAS_GPS
+            return goodLatitude;
+        #else
+            return 0.0;
+        #endif
+    }
+
+    double longitude() {
+        #ifdef HAS_GPS
+            return goodLongitude;
+        #else
+            return 0.0;
+        #endif
     }
 
 }

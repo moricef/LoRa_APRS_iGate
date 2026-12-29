@@ -161,10 +161,7 @@ namespace Utils {
         bool configLocationIsValid = !(Config.beacon.latitude == 0.0 && Config.beacon.longitude == 0.0);
         #ifdef HAS_GPS
             if (Config.beacon.gpsActive) {      // GPS activated
-                if (!gps.location.isValid()) {
-                    GPS_Utils::getData();       // refresh GPS
-                    beaconUpdate = false;
-                }
+                if (!GPS_Utils::hasPosition()) beaconUpdate = false;
             } else {                            // GPS not active: use saved data in Config
                 if (!configLocationIsValid) beaconUpdate = false;
             }
@@ -194,11 +191,10 @@ namespace Utils {
             secondaryBeaconPacket   = iGateLoRaBeaconPacket;
             #ifdef HAS_GPS
                 if (Config.beacon.gpsActive && Config.digi.ecoMode == 0) {
-                    GPS_Utils::getData();
-                    if (gps.location.isUpdated() && gps.location.lat() != 0.0 && gps.location.lng() != 0.0) {
+                    if (GPS_Utils::hasPosition()) {     // last good one: kept when the signal is lost
                         String beaconCallsign = (stationCallsignIsValid && Config.tacticalCallsign != "") ? Config.tacticalCallsign : Config.callsign;
                         String basePacket   = APRSPacketLib::generateBasePacket(beaconCallsign, "APLRG1", Config.beacon.path);
-                        String encodedGPS   = APRSPacketLib::encodeGPSIntoBase91(gps.location.lat(),gps.location.lng(), 0, 0, Config.beacon.symbol, false, 0, true, Config.beacon.ambiguityLevel);
+                        String encodedGPS   = APRSPacketLib::encodeGPSIntoBase91(GPS_Utils::latitude(), GPS_Utils::longitude(), 0, 0, Config.beacon.symbol, false, 0, true, Config.beacon.ambiguityLevel);
 
                         beaconPacket    = basePacket;
                         beaconPacket    += ",qAC:!";

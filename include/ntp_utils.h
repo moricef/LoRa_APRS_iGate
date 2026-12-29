@@ -27,6 +27,7 @@ namespace NTP_Utils {
     bool    setup();
     bool    isSynchronized();
     void    update();
+    void    setFromGPS(int64_t nowUs);     // UTC, microseconds since 1970
     String  getFormatedTime();
 
 }

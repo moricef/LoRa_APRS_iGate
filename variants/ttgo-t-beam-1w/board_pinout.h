@@ -47,6 +47,7 @@
     #define HAS_GPS
     #define GPS_RX                  6
     #define GPS_TX                  5
+    #define GPS_PPS_PIN             7
     #define GPS_WAKEUP_PIN          16      // HIGH keeps the L76K awake
     #define FAN_PIN                 41
     #define INTERNAL_LED_PIN        18

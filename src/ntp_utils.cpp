@@ -17,6 +17,7 @@
  */
 
 #include <esp_sntp.h>
+#include <sys/time.h>
 #include "configuration.h"
 #include "network_manager.h"
 #include "ntp_utils.h"
@@ -27,6 +28,7 @@ extern      Configuration  Config;
 extern      NetworkManager *networkManager;
 bool        ntpStarted  = false;
 bool        ntpSynced   = false;
+bool        gpsTimeSet  = false;
 
 
 namespace NTP_Utils {
@@ -58,7 +60,7 @@ namespace NTP_Utils {
                 return;
             }
         }
-        if (!ntpSynced) {
+        if (!ntpSynced && !gpsTimeSet) {
             struct tm timeinfo;
             if (getLocalTime(&timeinfo, 0)) {
                 ntpSynced = true;
@@ -67,17 +69,41 @@ namespace NTP_Utils {
         }
     }
 
-    // True once the system clock has been set by SNTP (used by the APRS JSON
+    // GPS time wins over SNTP: it corrects the clock again after each SNTP update.
+    void setFromGPS(int64_t nowUs) {
+        struct timeval tv;
+        gettimeofday(&tv, nullptr);
+        const int64_t errorUs = (int64_t)tv.tv_sec * 1000000 + tv.tv_usec - nowUs;
+        if (gpsTimeSet && llabs(errorUs) < 20000) return;
+        if (!ntpStarted && !gpsTimeSet) {       // no network yet: SNTP has not set the time zone
+            String zone = Config.ntp.timezone;
+            if (zone.length() == 0) {
+                char offset[20];
+                const long west = -(long)(Config.ntp.gmtCorrection * 3600);     // POSIX counts west of Greenwich
+                snprintf(offset, sizeof(offset), "UTC%s%ld:%02ld", west < 0 ? "-" : "", labs(west) / 3600, labs(west) % 3600 / 60);
+                zone = offset;
+            }
+            setenv("TZ", zone.c_str(), 1);
+            tzset();
+        }
+        tv.tv_sec   = nowUs / 1000000;
+        tv.tv_usec  = nowUs % 1000000;
+        settimeofday(&tv, nullptr);
+        gpsTimeSet  = true;
+        Serial.printf("[GPS] Clock set, it was off by %.3f s\n", errorUs / 1e6);
+    }
+
+    // True once the system clock has been set by SNTP or GPS (used by the APRS JSON
     // stream to flag reliable timestamps).
     bool isSynchronized() {
         struct tm timeinfo;
-        return ntpStarted && getLocalTime(&timeinfo, 0);
+        return (ntpStarted || gpsTimeSet) && getLocalTime(&timeinfo, 0);
     }
 
     String getFormatedTime() {
         if (Config.digi.ecoMode != 0) return "DigiEcoMode Active";
         struct tm timeinfo;
-        if (!ntpStarted || !getLocalTime(&timeinfo, 0)) return "";     // 0 ms: don't wait (default timeout would block 5 s)
+        if (!(ntpStarted || gpsTimeSet) || !getLocalTime(&timeinfo, 0)) return "";     // 0 ms: don't wait (default timeout would block 5 s)
         char formatedTime[9];
         strftime(formatedTime, sizeof(formatedTime), "%H:%M:%S", &timeinfo);
         return String(formatedTime);
