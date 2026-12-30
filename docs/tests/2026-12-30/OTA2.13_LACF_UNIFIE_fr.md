@@ -35,8 +35,14 @@ Les tests hôte passent, dont les vecteurs de référence de LACF 3.0.0-dev.2 (5
 de trafic réel. Occupation de la flash : TTGO 92,9 %, TTGO P2 96,1 %, T-Beam 1W 91,7 %, Heltec V3.2 90,0 %,
 QRP Labs 90,3 %.
 
+## Mise à jour par radio
+
+Image complète signée (1 832 768 octets) envoyée directement par F4MLV-2 à BALEST, sur 434,500 MHz en SF7 BW500 :
+36 min 52 s, 448 pages, aucune perte de liaison. BALEST a redémarré sur la nouvelle image, reconnue à sa date de
+compilation, avec les mêmes réglages.
+
 ## Limites
 
-- Aucune mise à jour par radio vers cette version n'a été essayée.
+- Mise à jour par radio essayée sur une seule carte, à courte distance.
 - QRP Labs : compilation seulement.
 - Peu de paquets, à courte distance : ces chiffres ne disent rien de la portée.
