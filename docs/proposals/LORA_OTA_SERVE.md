@@ -116,6 +116,23 @@ and retransmission count are retained across this check.
 A pause or server restart request also returns A to the transfer profile so it can
 send a signed order during B's existing listening windows.
 
+## Compressed depot images
+
+A depot slot can hold an image as compressed pages (`WINDOW_START` coding 1).
+At `WINDOW_FINISH` the station decodes the whole container and checks the
+SHA-256 of the image before listing the slot. `DEPOT_STATUS` with offset 1 adds
+the size of each container after the two slot records.
+
+`SERVE` names either size. With the container size, B sends the stored pages
+unchanged and C decodes them. With the image size, B decodes each page before
+sending it, for a target that only takes plain images. B always sends the
+firmware it is running uncompressed.
+
+Earlier firmware ignores a depot index that lists a compressed image, so it
+cannot serve the container as if it were an image.
+
+Status on 30 December 2026: host tests and builds only, not yet tried by radio.
+
 ## Validation
 
 The [14 December bench test](../tests/2026-12-14/RAPPORTS_OTA_fr.md)

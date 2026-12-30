@@ -126,7 +126,8 @@ Banc, TTGO LoRa32 V2.1 avec SX1278, contrôleur → un relais → cible, même s
 Dans les versions publiées, Graywolf n’envoie pas de pages compressées : il
 transmet l’image complète sans compression, ou un correctif. La branche de
 développement les envoie ; les quatre images OTA2.13 sont alors réduites à
-environ 74 % de leur taille.
+environ 74 % de leur taille. Le dépôt peut aussi les garder compressées et les
+servir ainsi ; cette dernière fonction n’a été testée que sur ordinateur.
 
 Cette série d’essais ne couvrait pas l’activation d’une image compressée, les
 transferts relayés sur ESP32-S3 / SX1262, les relais multiples, la portée ni le

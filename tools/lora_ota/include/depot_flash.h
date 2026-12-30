@@ -4,6 +4,7 @@
 #include <esp_partition.h>
 #include "depot_store.h"
 #include "flash_store.h"
+#include "window_flash_store.h"
 
 // P2 names both depot partitions. Only legacy boards use dynamic partitions.
 namespace labota {
@@ -68,6 +69,17 @@ public:
     bool write(unsigned s,uint32_t o,const uint8_t* d,size_t n) override {auto p=area(s);return p && esp_partition_write(p,o,d,n)==ESP_OK;}
     bool read(unsigned s,uint32_t o,uint8_t* out,size_t n) override {auto p=area(s);return p && esp_partition_read(p,o,out,n)==ESP_OK;}
     bool hash(unsigned s,uint32_t size,uint8_t sha[32]) override {auto p=area(s);return p && hashPartition(p,size,sha);}
+    size_t inflate(uint8_t* out,size_t c,const uint8_t* in,size_t n) override {return WindowFlashStore::inflateRom(nullptr,out,c,in,n);}
+    bool hashDecoded(DepotImage& image,uint8_t* sha) override {
+        mbedtls_sha256_context ctx;mbedtls_sha256_init(&ctx);
+        bool ok=mbedtls_sha256_starts_ret(&ctx,0)==0;
+        for(uint32_t at=0;at<image.bytes() && ok;at+=PAGE_BYTES) {
+            const uint8_t* p=image.page(at);
+            ok=p && mbedtls_sha256_update_ret(&ctx,p,image.pageBytes(at))==0;
+        }
+        ok=ok && mbedtls_sha256_finish_ret(&ctx,sha)==0;
+        mbedtls_sha256_free(&ctx);return ok;
+    }
     bool loadCheckpoint(unsigned s,uint8_t* r,size_t n) override {
         char k[4];key(k,"cp",s);Preferences p;if(!p.begin("ota-depot",true))return false;
         bool ok=p.getBytesLength(k)==n && p.getBytes(k,r,n)==n;p.end();return ok;
@@ -82,15 +94,20 @@ public:
         p.end();return true;
     }
     bool loadIndex(DepotIndex& index) override {
-        uint8_t b[DepotIndex::BYTES];Preferences p;if(!p.begin("ota-depot",true))return false;
-        bool ok=p.getBytesLength("index")==sizeof b && p.getBytes("index",b,sizeof b)==sizeof b;p.end();
-        if(!ok || !index.decode(b,sizeof b))return false;
+        uint8_t b[DepotIndex::EXTENDED_BYTES];Preferences p;if(!p.begin("ota-depot",true))return false;
+        const size_t n=p.getBytesLength("index");
+        bool ok=n && n<=sizeof b && p.getBytes("index",b,n)==n;p.end();
+        if(!ok || !index.decode(b,n))return false;
         for(auto& slot:index.slots)if(slot.complete && slot.size>slotBytes())slot={};
         return true;
     }
     bool saveIndex(const DepotIndex& index) override {
-        uint8_t b[DepotIndex::BYTES];index.encode(b);Preferences p;if(!p.begin("ota-depot",false))return false;
-        bool ok=p.putBytes("index",b,sizeof b)==sizeof b;p.end();return ok;
+        // Earlier firmware must not take a container for a plain image: only an
+        // index without any keeps the length it can read.
+        uint8_t b[DepotIndex::EXTENDED_BYTES];index.encodeExtended(b);
+        const size_t n=index.hasStream()?DepotIndex::EXTENDED_BYTES:DepotIndex::BYTES;
+        Preferences p;if(!p.begin("ota-depot",false))return false;
+        bool ok=p.putBytes("index",b,n)==n;p.end();return ok;
     }
 };
 }

@@ -66,11 +66,11 @@ struct WindowSession {
     Status start(const uint8_t* data,size_t n) {
         WindowGeometry wantedGeometry;
         if(!WindowGeometry::fromManifest(data,n,wantedGeometry))return FORMAT;
-        // An image depot keeps images for other boards, uncompressed only, and
-        // patches for this station.
+        // An image depot keeps images for any known board, and patches for
+        // this station.
         const uint32_t board=get32(data+36);
         const bool delta=n==47 && data[42]==WindowManifest::DELTA_PAGES;
-        if(depot ? !knownBoard(board) || (n==47 && !(delta && board==BOARD)) : board!=BOARD)return FORMAT;
+        if(depot ? !knownBoard(board) || (delta && board!=BOARD) : board!=BOARD)return FORMAT;
         WindowManifest wanted;wanted.size=get32(data);memcpy(wanted.sha,data+4,32);wanted.board=board;
         if(n==47) {
             wanted.coding=data[42];wanted.imageSize=get32(data+43);

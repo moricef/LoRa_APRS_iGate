@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cerrno>
 #include <cstdlib>
+#include <memory>
 #include "configuration.h"
 #include "remote_auth.h"
 #include "remote_config.h"
@@ -67,7 +68,9 @@ ServeReports reports;
 bool serving=false;
 struct PartitionServeIo : labota::ServeIo {
     const esp_partition_t* part=nullptr;
+    std::unique_ptr<labota::DepotImage> decoded; // a compressed depot slot, served as a plain image
     bool read(uint32_t offset,uint8_t* out,size_t size) override {
+        if(decoded)return decoded->read(offset,out,size);
         return part && esp_partition_read(part,offset,out,size)==ESP_OK;
     }
     bool send(const uint8_t* frame,size_t size) override {return LoRa_Utils::sendOtaFrame(frame,size);}
@@ -583,8 +586,10 @@ void reply(const uint8_t* request,Status result) {
     if(request[4]==DEPOT_STATUS) {
         frame[41]=depotIo.available?1:0;DepotIndex index;
         if(!depotIo.available || !depotIo.loadIndex(index))index={};
-        index.encode(frame+42);frame[18]=uint8_t(7+DepotIndex::BYTES);uint8_t digest[32];
-        const size_t n=42+DepotIndex::BYTES;
+        // Offset 1 asks for the container sizes too.
+        const size_t bytes=get32(request+13)==1?DepotIndex::EXTENDED_BYTES:DepotIndex::BYTES;
+        index.encodeExtended(frame+42);frame[18]=uint8_t(7+bytes);uint8_t digest[32];
+        const size_t n=42+bytes;
         if(REMOTE_AUTH::otaTag(frame,n,digest)) {memcpy(frame+n,digest,16);LoRa_Utils::sendOtaFrame(frame,n+16);}
         return;
     }
@@ -1003,7 +1008,7 @@ void tick() {
         if(server.active() && !reports.listening)server.tick(millis(),serverIo);
         lastPacket=millis();profile.activity(lastPacket);RF_ROUTE::keepServing();
         if(!server.active()) {
-            serving=reports.listening=false;
+            serving=reports.listening=false;serverIo.decoded.reset();
             Serial.printf("[RFOTA] Serving ended state=%u failure=%u written=%lu repairs=%lu\n",server.state,server.failure,
                 (unsigned long)server.lastWritten,(unsigned long)server.repairs);
             if(profile.mode==ProfileLease::FAST)profile.requestReturn(millis());
@@ -1047,17 +1052,28 @@ void tick() {
     }
     serialCommands();
 }
-// The image to serve: the running application, or a complete depot slot.
-const esp_partition_t* servedImage(const uint8_t sha[32],uint32_t size,uint32_t board) {
+// The image to serve: the running application, or a complete depot slot. A
+// compressed slot goes as is when the size is that of its container, decoded
+// when it is that of the image.
+bool openServed(const uint8_t sha[32],uint32_t size,uint32_t board) {
+    serverIo.part=nullptr;serverIo.decoded.reset();
     uint8_t actual[32];
     const esp_partition_t* running=esp_ota_get_running_partition();
-    if(board==labota::BOARD && size && size<=running->size && hashPartition(running,size,actual) && !memcmp(actual,sha,32))
-        return running;
+    if(board==labota::BOARD && size && size<=running->size && hashPartition(running,size,actual) && !memcmp(actual,sha,32)) {
+        serverIo.part=running;return true;
+    }
     DepotIndex index;
-    if(!depotIo.available || !depotIo.loadIndex(index))return nullptr;
-    int slot=index.find(sha,size);
-    if(slot<0 || index.slots[slot].board!=board)return nullptr;
-    return depotIo.partition(unsigned(slot));
+    if(!depotIo.available || !depotIo.loadIndex(index))return false;
+    int slot=index.findStream(sha,size);
+    const bool raw=slot>=0;
+    if(!raw)slot=index.find(sha,size);
+    if(slot<0 || index.slots[slot].board!=board)return false;
+    if(!raw && index.slots[slot].stream) {
+        serverIo.decoded.reset(new(std::nothrow) DepotImage(depotIo,unsigned(slot),index.slots[slot].stream,size));
+        if(!serverIo.decoded)return false;
+    }
+    serverIo.part=depotIo.partition(unsigned(slot));
+    return serverIo.part!=nullptr;
 }
 bool servedFrame(const uint8_t* f,size_t n) {
     return armed && n>=35 && address(f+27,Config.callsign) && serveSource.accepts(f,n,nonce);
@@ -1252,7 +1268,7 @@ bool handle(const uint8_t* f,size_t n) {
         if((body!=64 && !report) || (relayed && behind && !report) || offset)result=FORMAT;
         else if(server.active() || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE ||
                 (RF_ROUTE::busy() && !relayed))result=labota::BUSY;
-        else if(!(serverIo.part=servedImage(f+55,size,get32(f+87))))result=VERIFY;
+        else if(!openServed(f+55,size,get32(f+87)))result=VERIFY;
         else {
             // Same rule as a relay: a station sharing the target's callsign
             // is known to it by its tactical name.
