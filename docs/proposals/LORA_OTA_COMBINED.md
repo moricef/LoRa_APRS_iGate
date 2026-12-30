@@ -26,8 +26,10 @@ published since OTA2.8. The current version is [OTA2.13](https://github.com/mori
 **Main limit.** In the published versions, a station can serve an image only if
 the controller and the target also hear each other directly. A target out of the
 controller's range needs the relayed transfer, where the controller sends the
-whole image. Serving through the relaying station is written on a development
-branch and tested on a computer only, not yet over radio.
+whole image. Serving through one or more relays, campaigns that go on station by station,
+compressed pages sent by Graywolf and the refusal of older versions are written
+on development branches (OTA2.14) and tested on a computer only, not yet over
+radio.
 
 P2 stays experimental. The current radio update mechanism cannot change the
 partition table, so sites will keep their installed layout until the next
@@ -117,8 +119,9 @@ Bench, TTGO LoRa32 V2.1 with SX1278, controller → one relay → target, same s
 | Image installed locally (web page or USB) accepted at boot; radio-activated images still wait for the radio confirmation | Validated on the relay board |
 | Compressed pages: each 4 KB page deflated on its own, decoded on the target before writing | 64 KB sample through the relay, decoded SHA-256 verified on the target; full image 27% smaller (1,298,854 instead of 1,778,688 bytes) |
 
-The firmware can decode compressed pages, but Graywolf does not send them: it
-sends the complete image uncompressed, or a patch.
+In the published versions, Graywolf does not send compressed pages: it sends the
+complete image uncompressed, or a patch. The development branch sends them; the
+four OTA2.13 images then shrink to about 74% of their size.
 
 This bench series left compressed-image activation, ESP32-S3 / SX1262 relayed
 transfers, multiple relays, range and operation on a busy APRS channel untested.
@@ -128,9 +131,9 @@ transfers, multiple relays, range and operation on a busy APRS channel untested.
 | Layer | Proposal | Status |
 |---|---|---|
 | Transport to one station | The page transfer above | Tested on the bench and on a network in service |
-| Payload | Delta (detools/bsdiff, then xz with an 8 KB dictionary) for the application; codec and model sent whole; compressed pages as the fallback for a complete image | Delta installed over radio on a Heltec V3.2 and a TTGO with table P2; separate codec and model not implemented; compressed pages decoded by the firmware but not sent by Graywolf |
+| Payload | Delta (detools/bsdiff, then xz with an 8 KB dictionary) for the application; codec and model sent whole; compressed pages as the fallback for a complete image | Delta installed over radio on a Heltec V3.2 and a TTGO with table P2; separate codec and model not implemented; compressed pages decoded by the firmware, sent by Graywolf on the development branch only |
 | Firmware layout | Application, model and codec in separate partitions, each with an A and a B copy | To be agreed |
-| Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | Signed manifest (Ed25519, two station key slots) validated on the bench; keys replaceable over radio with `KEY=` since OTA2.4; refusal of older versions not implemented |
+| Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | Signed manifest (Ed25519, two station key slots) validated on the bench; keys replaceable over radio with `KEY=` since OTA2.4; refusal of older versions on the development branch only |
 | Several stations at once | Broadcast with parity repair, beside the acknowledged transfer | Tested on the bench with two stations |
 
 ### Measured patch sizes
@@ -292,11 +295,10 @@ depot.
 
 ## Remaining work, in the proposed order
 
-1. Try over radio serving a target out of the controller's range: the serving
-   station relays the signed commands, then sends the image from its depot.
-   Graywolf and the firmware of the serving station are changed; from the code,
-   the target needs no change, which the trial must confirm. Only one station in
-   between is possible: nothing is implemented beyond that.
+1. Try over radio, in one bench trial, what OTA2.14 adds and what has only been
+   tested on a computer: serving a target out of the controller's range through
+   one relay, then through two; a campaign that goes on station by station;
+   compressed pages, activation included; the refusal of an older version.
 2. Test the patch on a QRP Labs board and in the field.
    Decide on P2 for the TTGO: storing a patch there requires it, and its
    application slot is smaller. On 8 MB boards the patch goes into the image
@@ -309,9 +311,6 @@ depot.
 ## Open points
 
 - Final partition sizes, model limit and the codec module interface.
-- Whether to refuse images older than the running one. Key renewal over
-  radio is available with `KEY=` (see above).
 - Cost of the initial 60-second report interval on different radio profiles.
 - SNR thresholds for choosing SF7, SF9 or SF10.
-- Whether Graywolf should send compressed pages.
 - Next field trials: accessible sites first, never a site that will be out of reach.

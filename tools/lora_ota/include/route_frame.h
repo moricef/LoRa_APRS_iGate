@@ -43,6 +43,17 @@ inline bool validNeighbours(const char* self,const char* controller,const char* 
     return strcmp(previous,self) && strcmp(next,self) && strcmp(previous,next) &&
         strcmp(previous,target) && strcmp(next,controller);
 }
+// Orders a relay passes on to a relay further along the route: the session,
+// status, serving and restart orders. Never the profile change or the image,
+// which concern the target. The last relay has no relay after it.
+constexpr uint8_t SERVE_STATUS_OP=38;
+inline bool relayOrder(uint8_t op,bool relaysFollow) {
+    return relaysFollow && (op==5 || op==6 || op==8 || (op>=37 && op<=40));
+}
+// A signed report that a serving relay sends on its own, 71 bytes.
+inline bool serveReport(const uint8_t* inner,size_t size,const char* target) {
+    return size==71 && inner[4]==128 && inner[35]==SERVE_STATUS_OP && !named(inner+19,target);
+}
 inline size_t envelope(uint8_t phase,const uint8_t* hopSource,const uint8_t* inner,size_t size,uint8_t* output) {
     if(phase>3 || size<51 || size>MAX_INNER)return 0;
     memcpy(output,"\x3c\xff\x7d\x01",4);output[4]=phase;

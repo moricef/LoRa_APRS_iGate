@@ -57,10 +57,10 @@ activated.
 
 ## Target out of the controller's range
 
-Status 30 December 2026: implemented on branch `feature/serve-relay` of both
+Status 30 December 2026 (OTA2.14, not published): implemented on branch `feature/serve-relay` of both
 repositories, tested on a computer only, not yet over radio.
 
-B is the relay of the route A > C and the serving station. Graywolf probes B
+B is the last relay of the route to C and the serving station. Graywolf probes B
 with `GET_STATUS` at offset `0x53525602` before it changes anything on C; B
 returns that value if its firmware can do both. A then sends its signed orders
 to C through B. B changes profile with the route, so Graywolf does not send it
@@ -74,8 +74,21 @@ reports, or from the offsets of B's untagged queries, which are only an
 indication. The proof stays C's signed `WINDOW_FINISH` reply, requested through
 the relay on the normal profile, before activation.
 
-Limits: one relay only, which is the serving station; same service profile for
-A, B and C.
+With other relays before B (A > R1 > B > C), the orders for B travel in the same
+route envelopes as those for C. R1 passes on an order for a station other than
+C only when a relay follows it, and only for the session, status, serving and
+restart operations. B recognises its own callsign, checks the order in its own
+session and answers through the route. B keeps the nonce of C's session apart
+from its own.
+
+During the transfer R1 receives nothing, so it returns to APRS service after
+60 s. B sends its signed reports through R1 on the normal profile. A cannot
+order B on the transfer profile: B therefore listens on the normal profile
+after one report in four, for the number of seconds that A gives in the 65th
+byte of `SERVE` (2 to 45). All relays, B and the USB controller need this
+firmware; Graywolf checks before it changes anything on C.
+
+Limits: same service profile for all stations; at most four relays, B included.
 
 ## Progress on the normal profile
 

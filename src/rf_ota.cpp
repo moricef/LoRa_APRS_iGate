@@ -27,6 +27,7 @@
 #include "group_transfer.h"
 #include "serve_engine.h"
 #include "serve_reports.h"
+#include "version_order.h"
 #include "delta_apply.h"
 #include "depot_flash.h"
 #include "monocypher-ed25519.h"
@@ -411,6 +412,8 @@ bool bridgeCommand(const char* line) {
 #endif
     } else if(!strcmp(line,"BRIDGE WATCH?")) {
         Serial.println(canWatch()?"BRIDGE WATCH AVAILABLE":"BRIDGE WATCH UNAVAILABLE");
+    } else if(!strcmp(line,"BRIDGE WATCH ROUTE?")) {
+        Serial.println(canWatch()?"BRIDGE WATCH ROUTE AVAILABLE":"BRIDGE WATCH ROUTE UNAVAILABLE");
     } else if(!strcmp(line,"BRIDGE WATCH")) {
         if(canWatch() && (bridgeWatch || (bridgeOn && LoRa_Utils::setOtaFastProfile(false)))) {
             bridgeOn=false;bridgeIndex=-1;bridgeWatch=true;bridgeLast=millis();
@@ -527,6 +530,12 @@ void sendServeStatus(const uint8_t* recipient,uint32_t offset,Status result,bool
         memcpy(frame+55,digest,16);
         LoRa_Utils::sendOtaFrame(frame,sizeof frame,report);
     }
+}
+void sendReport() {
+    const bool relayed=RF_ROUTE::behindRelays();
+    if(relayed)RF_ROUTE::sendUpstream(true);
+    sendServeStatus(peer,++reports.sequence,labota::OK,true);
+    if(relayed)RF_ROUTE::sendUpstream(false);
 }
 void traceHello(const uint8_t* request,const char* event) {
     if(request[4]==HELLO)
@@ -810,7 +819,10 @@ bool forwardRendezvousControl(const String& input) {
 }
 bool bridgeActive() {return bridgeOn || bridgeWatch;}
 bool bridgeFrame(const uint8_t* f,size_t n,float rssi,float snr,float fo) {
-    if(!bridgeOn && !(bridgeWatch && n==71 && !memcmp(f,"\x3c\xff\x7e\x02\x80",5) && f[35]==SERVE_STATUS))return false;
+    const bool report=(n==71 && !memcmp(f,"\x3c\xff\x7e\x02\x80",5) && f[35]==SERVE_STATUS) ||
+        // The same report brought by a relay.
+        (n==100 && !memcmp(f,"\x3c\xff\x7d\x01\x03",5) && f[17]==ACK && f[48]==SERVE_STATUS);
+    if(!bridgeOn && !(bridgeWatch && report))return false;
     static char text[3+2*255+1];
     memcpy(text,"RX ",3);size_t count=n<255?n:255;
     for(size_t i=0;i<count;i++)snprintf(text+3+2*i,3,"%02x",f[i]);
@@ -978,16 +990,20 @@ void tick() {
         if(server.active() && reports.page(server,millis())) {
             // Keep the transfer lease and the target session alive. Only the
             // physical radio switches, between two fully acknowledged pages.
-            if(LoRa_Utils::setOtaFastProfile(false))
-                sendServeStatus(peer,++reports.sequence,labota::OK,true);
-            if(!LoRa_Utils::setOtaFastProfile(true)) {
+            if(LoRa_Utils::setOtaFastProfile(false)) {
+                sendReport();reports.listen(millis());
+            }
+            if(!reports.listening && !LoRa_Utils::setOtaFastProfile(true)) {
                 server.failure=ServeEngine::SEND;server.state=ServeEngine::FAILED;
             }
         }
-        if(server.active())server.tick(millis(),serverIo);
+        if(reports.listening && server.active() && reports.listenOver(millis()) && !LoRa_Utils::setOtaFastProfile(true)) {
+            server.failure=ServeEngine::SEND;server.state=ServeEngine::FAILED;
+        }
+        if(server.active() && !reports.listening)server.tick(millis(),serverIo);
         lastPacket=millis();profile.activity(lastPacket);RF_ROUTE::keepServing();
         if(!server.active()) {
-            serving=false;
+            serving=reports.listening=false;
             Serial.printf("[RFOTA] Serving ended state=%u failure=%u written=%lu repairs=%lu\n",server.state,server.failure,
                 (unsigned long)server.lastWritten,(unsigned long)server.repairs);
             if(profile.mode==ProfileLease::FAST)profile.requestReturn(millis());
@@ -1022,7 +1038,7 @@ void tick() {
     }
     if(armed && !serving && profile.mode==ProfileLease::NORMAL && !RF_ROUTE::onTransferProfile() &&
        reports.terminalDue(millis())) {
-        sendServeStatus(peer,++reports.sequence,labota::OK,true);
+        sendReport();
         reports.sentFinal(millis());
     }
     if(bridgeWatch && uint32_t(millis()-bridgeLast)>7200000U)bridgeStop();
@@ -1228,9 +1244,12 @@ bool handle(const uint8_t* f,size_t n) {
         // the running application or a complete depot slot.
         uint32_t size=get32(f+51);
         const bool relayed=RF_ROUTE::servesTarget(f+35,f+43);
-        const bool report=body==65 && f[99]==1 &&
+        // Byte 65: 1 asks for reports; above, also the seconds to listen for
+        // orders on the normal profile, for a controller behind relays.
+        const bool behind=RF_ROUTE::behindRelays();
+        const bool report=body==65 && (behind?f[99]>1 && f[99]<=ServeReports::MAX_LISTEN_S:f[99]==1) &&
             (profile.mode==ProfileLease::FAST || (relayed && RF_ROUTE::onTransferProfile()));
-        if((body!=64 && !report) || offset)result=FORMAT;
+        if((body!=64 && !report) || (relayed && behind && !report) || offset)result=FORMAT;
         else if(server.active() || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE ||
                 (RF_ROUTE::busy() && !relayed))result=labota::BUSY;
         else if(!(serverIo.part=servedImage(f+55,size,get32(f+87))))result=VERIFY;
@@ -1244,6 +1263,7 @@ bool handle(const uint8_t* f,size_t n) {
             if(result==labota::OK) {
                 serving=true;
                 reports.begin(report,millis(),server.position);
+                if(behind)reports.listenMs=uint32_t(f[99])*1000;
             }
             if(result==labota::OK)Serial.printf("[RFOTA] Serving %lu bytes from %lu\n",(unsigned long)size,(unsigned long)get32(f+91));
         }
@@ -1251,10 +1271,15 @@ bool handle(const uint8_t* f,size_t n) {
     else if(op==MANIFEST_OP) {
         // Operator-signed manifest for the next WINDOW_START of this session.
         sessionManifestReady=false;
-        if(offset || body!=MANIFEST_BYTES)result=FORMAT;
+        // Offset 1: the operator accepts a version older than the running one.
+        if(offset>1 || body!=MANIFEST_BYTES)result=FORMAT;
         else if(session.state!=IDLE)result=ORDER;
         else if(OTA_SIGNING::policy()==OTA_SIGNING::Policy::Unreadable)result=STORAGE;
-        else if((result=verifyWithCurrentKeys(f+35))==labota::OK) {
+        else if((result=verifyWithCurrentKeys(f+35))==labota::OK && !offset &&
+                (win==&pages || f[37]==PACKAGE_DELTA) && get32(f+39)==BOARD &&
+                labota::olderVersion(reinterpret_cast<const char*>(f+115),MANIFEST_VERSION,versionNumber.c_str(),versionNumber.length()))
+            result=labota::OLDER;
+        else if(result==labota::OK) {
             memcpy(sessionManifest,f+35,MANIFEST_BYTES);sessionManifestReady=true;
         }
     }

@@ -28,9 +28,10 @@ l’[OTA2.13](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.13
 **Limite principale.** Dans les versions publiées, une station ne peut servir
 une image que si le contrôleur et la cible s’entendent aussi directement. Pour
 une cible hors de portée du contrôleur, il faut le transfert relayé, où le
-contrôleur envoie toute l’image. Le service à travers la station qui relaie est
-écrit sur une branche de développement et testé sur ordinateur seulement, pas
-encore par radio.
+contrôleur envoie toute l’image. Le service à travers un ou plusieurs relais, les campagnes qui avancent de
+proche en proche, l’envoi de pages compressées par Graywolf et le refus des
+versions plus anciennes sont écrits sur des branches de développement (OTA2.14)
+et testés sur ordinateur seulement, pas encore par radio.
 
 P2 reste expérimentale. Le mécanisme actuel de mise à jour par radio ne peut
 pas modifier la table de partitions : les sites conservent donc leur table
@@ -122,8 +123,10 @@ Banc, TTGO LoRa32 V2.1 avec SX1278, contrôleur → un relais → cible, même s
 | Image installée localement (page web ou USB) acceptée au démarrage ; les images activées par radio attendent toujours la confirmation par radio | Validé sur la carte relais |
 | Pages compressées : chaque page de 4 Ko compressée séparément, décodée sur la cible avant l’écriture | Échantillon de 64 Ko à travers le relais, SHA-256 décodé vérifié sur la cible ; image complète réduite de 27 % (1 298 854 octets au lieu de 1 778 688) |
 
-Le firmware sait décoder les pages compressées, mais Graywolf ne les envoie pas :
-il transmet l’image complète sans compression, ou un correctif.
+Dans les versions publiées, Graywolf n’envoie pas de pages compressées : il
+transmet l’image complète sans compression, ou un correctif. La branche de
+développement les envoie ; les quatre images OTA2.13 sont alors réduites à
+environ 74 % de leur taille.
 
 Cette série d’essais ne couvrait pas l’activation d’une image compressée, les
 transferts relayés sur ESP32-S3 / SX1262, les relais multiples, la portée ni le
@@ -134,9 +137,9 @@ fonctionnement sur un canal APRS chargé.
 | Couche | Proposition | État |
 |---|---|---|
 | Transport vers une station | Le transfert par pages ci-dessus | Essayé sur le banc et sur un réseau en service |
-| Contenu | Différentiel (detools/bsdiff, puis xz avec un dictionnaire de 8 Ko) pour l’application ; codec et modèle envoyés entiers ; pages compressées en repli pour une image complète | Différentiel installé par radio sur une Heltec V3.2 et une TTGO en table P2 ; codec et modèle séparés non réalisés ; pages compressées décodées par le firmware, mais non envoyées par Graywolf |
+| Contenu | Différentiel (detools/bsdiff, puis xz avec un dictionnaire de 8 Ko) pour l’application ; codec et modèle envoyés entiers ; pages compressées en repli pour une image complète | Différentiel installé par radio sur une Heltec V3.2 et une TTGO en table P2 ; codec et modèle séparés non réalisés ; pages compressées décodées par le firmware, envoyées par Graywolf sur la branche de développement seulement |
 | Organisation du firmware | Application, modèle et codec dans des partitions séparées, chacune en deux copies A et B | À convenir |
-| Autorisation | Paquets signés par l’opérateur ; changements de profil demandés uniquement par des distributeurs autorisés | Manifeste signé (Ed25519, deux emplacements de clé par station) validé sur le banc ; clés remplaçables par radio avec `KEY=` depuis l’OTA2.4 ; refus de versions plus anciennes non réalisé |
+| Autorisation | Paquets signés par l’opérateur ; changements de profil demandés uniquement par des distributeurs autorisés | Manifeste signé (Ed25519, deux emplacements de clé par station) validé sur le banc ; clés remplaçables par radio avec `KEY=` depuis l’OTA2.4 ; refus des versions plus anciennes sur la branche de développement seulement |
 | Plusieurs stations à la fois | Diffusion avec réparation par parité, à côté du transfert acquitté | Essayée sur banc avec deux stations |
 
 ### Tailles de correctifs mesurées
@@ -312,11 +315,11 @@ utiliser le dépôt.
 
 ## Travail restant, dans l’ordre proposé
 
-1. Essayer par radio le service à une cible hors de portée du contrôleur : la
-   station qui sert relaie les commandes signées, puis envoie l’image de son
-   dépôt. Graywolf et le firmware de la station qui sert sont modifiés ; d’après
-   le code, la cible n’a pas à l’être, ce que l’essai doit confirmer. Une seule
-   station intermédiaire est possible : au-delà, rien n’est réalisé.
+1. Essayer par radio, en un seul passage de banc, ce que l’OTA2.14 ajoute et qui
+   n’est testé que sur ordinateur : le service à une cible hors de portée du
+   contrôleur à travers un relais, puis deux ; une campagne qui avance de proche
+   en proche ; les pages compressées, activation comprise ; le refus d’une
+   version plus ancienne.
 2. Essayer le correctif sur une QRP Labs et en
    conditions réelles. Trancher sur P2 pour les TTGO : c’est la condition pour
    y stocker un correctif, et l’emplacement d’application y est plus petit. Sur
@@ -331,11 +334,8 @@ utiliser le dépôt.
 
 - Tailles définitives des partitions, limite du modèle et interface du module
   codec.
-- Refuser ou non les images plus anciennes que celle en cours. Le
-  renouvellement des clés par radio est disponible avec `KEY=` (voir plus haut).
 - Coût de l’intervalle initial de 60 secondes entre rapports selon les profils
   radio.
 - Seuils de SNR pour choisir SF7, SF9 ou SF10.
-- Envoyer ou non des pages compressées depuis Graywolf.
 - Prochains essais sur le terrain : d’abord des sites accessibles, jamais un site destiné
   à devenir inaccessible.

@@ -5,16 +5,32 @@ namespace labota {
 // Probe via GET_STATUS. Old firmware echoes the offset but never reports
 // this out-of-range value as its written byte count.
 constexpr uint32_t SERVE_REPORTS_V1=0x53525601;
-// Same probe: this station can serve the target it relays the orders of.
+// Same probe: this station can serve the target it relays the orders of, take
+// its own orders through the same relays and send its reports back that way.
 constexpr uint32_t SERVE_RELAY_V1=0x53525602;
 
 struct ServeReports {
     static constexpr uint32_t INTERVAL_MS=60000, REPEAT_MS=1500;
+    // Behind relays the controller cannot follow on the transfer profile. This
+    // station then listens on the normal profile after one report in four.
+    static constexpr uint32_t ORDER_EVERY=4, MAX_LISTEN_S=45;
+    uint32_t listenMs=0,listenFrom=0;
+    bool listening=false;
     uint32_t last=0,position=0,sequence=0;
     bool enabled=false,repeat=false;
 
     void begin(bool requested,uint32_t now,uint32_t start) {
         enabled=requested;last=now;position=start;sequence=0;repeat=false;
+        listenMs=0;listening=false;
+    }
+    // Called once the report with this sequence has been sent.
+    bool listen(uint32_t now) {
+        if(!listenMs || sequence%ORDER_EVERY)return false;
+        listenFrom=now;return listening=true;
+    }
+    bool listenOver(uint32_t now) {
+        if(!listening || uint32_t(now-listenFrom)<listenMs)return false;
+        listening=false;last=now;return true;
     }
     // Never leave the transfer profile in a burst, during a repair or
     // while waiting for an answer. Skip the final page: finish comes next.

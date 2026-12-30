@@ -35,6 +35,9 @@ uint32_t started=0,lastPacket=0;bool replyContext=false;
 bool stateProbeOnly=false;
 uint32_t bootId=0;
 labota::ProfileLease profile;
+// The relay next to the target may serve it an image. The controller then also
+// sends orders to that relay itself, through the relays before it.
+uint8_t targetNonce[8]{},expectedStation[8]{};bool localContext=false;
 uint8_t expectedNonce[8]{};uint32_t expectedOffset=0;uint8_t expectedOp=0;
 labota::FastProfileRequest proposedFast;
 std::atomic<uint32_t> profileRejections{0};
@@ -175,16 +178,19 @@ bool serviceHeld() {return hold.active(millis());}
 void stopTransfer() {stop();}
 bool requiresRelay() {return role==ROLE_TARGET;}
 bool servesTarget(const uint8_t name[8],const uint8_t nonce[8]) {
-    // Only between the controller and the target themselves, for the session
-    // whose orders this station has just relayed.
-    return busy() && !strcmp(previousHop,controller) && !strcmp(nextHop,target) &&
-        address(name,target) && !memcmp(nonce,expectedNonce,8);
+    // Only the relay that hears the target itself, for the session whose
+    // orders it has just relayed.
+    return busy() && !strcmp(nextHop,target) && address(name,target) && !memcmp(nonce,targetNonce,8);
 }
 bool onTransferProfile() {return profile.mode!=labota::ProfileLease::NORMAL;}
 void keepServing() {if(busy()) {lastPacket=millis();profile.activity(lastPacket);}}
 void endServing() {if(busy()) {lastPacket=millis();profile.requestReturn(lastPacket);}}
-bool routedReply() {return replyContext;}
-size_t wrapReply(const uint8_t* f,size_t n,uint8_t* out) {return replyContext?encode(routeota::TARGET_RELAY,f,n,out):0;}
+bool behindRelays() {return role==ROLE_RELAY && strcmp(previousHop,controller);}
+void sendUpstream(bool on) {localContext=on && role==ROLE_RELAY;}
+bool routedReply() {return replyContext || localContext;}
+size_t wrapReply(const uint8_t* f,size_t n,uint8_t* out) {
+    return replyContext?encode(routeota::TARGET_RELAY,f,n,out):localContext?encode(routeota::RELAY_CONTROLLER,f,n,out):0;
+}
 bool configureTarget(const char* src,const char* relay,const char* encoded) {return save(ROLE_TARGET,src,Config.callsign.c_str(),relay,encoded);}
 bool networkKeyConfigured() {uint8_t k[32];bool ok=loadNetworkKey(k);memset(k,0,sizeof k);return ok;}
 bool networkKeyFingerprint(char out[7]) {
@@ -324,7 +330,15 @@ bool handle(const uint8_t* f,size_t n) {
         traceHello(v,"deliver");
         ++requests;replyContext=true;RF_OTA::handle(inner,v.size);replyContext=false;return true;
     }
-    if(routeota::downstreamFrom(v,controller,previousHop) && address(inner+19,controller) && address(inner+27,target) && inner[4]!=128) {
+    const bool toTarget=address(inner+27,target);
+    if(routeota::downstreamFrom(v,controller,previousHop) && address(inner+19,controller) && !toTarget &&
+       address(inner+27,Config.callsign.c_str()) && inner[4]!=128) {
+        // An order for this station itself, which its own session authenticates.
+        if(active) {lastPacket=millis();profile.activity(lastPacket);}
+        localContext=true;RF_OTA::handle(inner,v.size);localContext=false;return true;
+    }
+    if(routeota::downstreamFrom(v,controller,previousHop) && address(inner+19,controller) && inner[4]!=128 &&
+       (toTarget || routeota::relayOrder(inner[4],strcmp(nextHop,target)))) {
         if(inner[4]==routeota::TEST_RELAY_FAULT) {
 #ifdef RFOTA_ROUTE_DIAGNOSTICS
             if(fault.arm(inner,v.size,active.load(),expectedNonce))++faultArms;else ++wrongPhase;
@@ -357,10 +371,12 @@ bool handle(const uint8_t* f,size_t n) {
         if(!active) {active=true;started=millis();}
         lastPacket=millis();profile.activity(lastPacket);
         expectedOp=inner[4];expectedOffset=labota::get32(inner+13);memcpy(expectedNonce,inner+5,8);
+        memcpy(expectedStation,inner+27,8);
+        if(toTarget)memcpy(targetNonce,inner+5,8);
 #ifdef RFOTA_ROUTE_DIAGNOSTICS
         if(expectedOp==6 || expectedOp==labota::WINDOW_START)fault.clear();
 #endif
-        if(expectedOp==6 || expectedOp==labota::WINDOW_START) {cache.clear();queuedQuerySize=0;queuedBlocks=0;knownBits=0;}
+        if(toTarget && (expectedOp==6 || expectedOp==labota::WINDOW_START)) {cache.clear();queuedQuerySize=0;queuedBlocks=0;knownBits=0;}
         if(expectedOp==labota::WINDOW_START) {
             labota::WindowGeometry wanted;
             if(!labota::WindowGeometry::fromManifest(inner+35,v.size-51,wanted) || wanted.chunk>routeota::CHUNK) {++wrongPhase;return true;}
@@ -384,7 +400,13 @@ bool handle(const uint8_t* f,size_t n) {
         bool sent=count && LoRa_Utils::sendOtaFrame(out,count);
         if(!sent)++txErrors;else ++requests;
         traceHello(v,sent?"forward:down":"error:down");
-    } else if(routeota::upstreamFrom(v,target,nextHop) && active && address(inner+19,target) && address(inner+27,controller) &&
+    } else if(routeota::upstreamFrom(v,target,nextHop) && address(inner+27,controller) &&
+              routeota::serveReport(inner,v.size,target) && !(active && !memcmp(inner+19,expectedStation,8) && expectedOp==routeota::SERVE_STATUS_OP)) {
+        // Unsolicited progress of the serving station, heard while this relay is
+        // back in ordinary service. It opens no session here.
+        uint8_t out[255];size_t count=encode(routeota::RELAY_CONTROLLER,inner,v.size,out);
+        if(count && LoRa_Utils::sendOtaFrame(out,count))++responses;else ++txErrors;
+    } else if(routeota::upstreamFrom(v,target,nextHop) && active && !memcmp(inner+19,expectedStation,8) && address(inner+27,controller) &&
               inner[4]==128 && v.size>=57 && inner[35]==expectedOp && labota::get32(inner+13)==expectedOffset &&
               (expectedOp==6 || !memcmp(inner+5,expectedNonce,8))) {
         lastPacket=millis();profile.activity(lastPacket);
@@ -411,7 +433,7 @@ bool handle(const uint8_t* f,size_t n) {
         if(sent && inner[36]==0) {
             if(expectedOp==11)profile.prepare(millis(),proposedFast.lease);
             if(expectedOp==12)profile.requestReturn(millis());
-            if(expectedOp==5)stop();
+            if(expectedOp==5 && address(expectedStation,target))stop();
             if((expectedOp==32 && stateProbeOnly) || expectedOp==35)stop();
             // This answer ended the session, and the previous relay repeats it now.
             if(!active && strcmp(previousHop,controller))holdService();
