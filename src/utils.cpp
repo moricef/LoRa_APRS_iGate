@@ -34,6 +34,7 @@
 #include "rf_ota.h"
 #include "wifi_utils.h"
 #include "gps_utils.h"
+#include "weather_report.h"
 #include "wx_utils.h"
 #include "display.h"
 #include "utils.h"
@@ -210,7 +211,7 @@ namespace Utils {
             #endif
 
             if (Config.wxsensor.active) {
-                String sensorData = (wxModuleType == 0) ? ".../...g...t..." : WX_Utils::readDataSensor();
+                String sensorData = (wxModuleType == 0) ? String(WeatherReport::noData().c_str()) : WX_Utils::readDataSensor();
                 beaconPacket            += sensorData;
                 secondaryBeaconPacket   += sensorData;
             }

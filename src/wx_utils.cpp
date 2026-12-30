@@ -23,6 +23,7 @@
 #include "Adafruit_SHTC3.h"
 #endif
 #include "wx_utils.h"
+#include "weather_report.h"
 #include "display.h"
 
 
@@ -190,54 +191,15 @@ namespace WX_Utils {
     }
 
     String generateTempString(const float sensorTemp) {
-        String strTemp = String((int)sensorTemp);
-        switch (strTemp.length()) {
-            case 1:
-                return "00" + strTemp;
-            case 2:
-                return "0" + strTemp;
-            case 3:
-                return strTemp;
-            default:
-                return "-999";
-        }
+        return WeatherReport::temperature(sensorTemp).c_str();
     }
 
     String generateHumString(const float sensorHum) {
-        String strHum = String((int)sensorHum);
-        switch (strHum.length()) {
-            case 1:
-                return "0" + strHum;
-            case 2:
-                return strHum;
-            case 3:
-                if ((int)sensorHum == 100) {
-                    return "00";
-                } else {
-                    return "-99";
-                }
-            default:
-                return "-99";
-        }
+        return WeatherReport::humidity(sensorHum).c_str();
     }
 
     String generatePresString(const float sensorPres) {
-        String strPress = String((int)sensorPres);
-        String decPress = String(int((sensorPres - int(sensorPres)) * 10));
-        switch (strPress.length()) {
-            case 1:
-                return "000" + strPress + decPress;
-            case 2:
-                return "00" + strPress + decPress;
-            case 3:
-                return "0" + strPress + decPress;
-            case 4:
-                return strPress + decPress;
-            case 5:
-                return strPress;
-            default:
-                return "-99999";
-        }
+        return WeatherReport::pressure(sensorPres).c_str();
     }
 
     float getAltitudeCorrection() {
@@ -315,7 +277,7 @@ namespace WX_Utils {
         if (isnan(newTemp) || isnan(newHum) || isnan(newPress)) {
             Serial.println("BME/BMP/Si7021 Module data failed");
             fifthLine = "";
-            return ".../...g...t...";
+            return WeatherReport::noData().c_str();
         } else {
             String tempStr = generateTempString(((newTemp + Config.wxsensor.temperatureCorrection) * 1.8) + 32);
 
@@ -338,12 +300,7 @@ namespace WX_Utils {
             fifthLine += presStr.substring(0,4);
             fifthLine += "hPa";
 
-            String wxPayload = ".../...g...t";
-            wxPayload += tempStr;
-            wxPayload += "h";
-            wxPayload += humStr;
-            wxPayload += "b";
-            wxPayload += presStr;
+            String wxPayload = WeatherReport::data(tempStr.c_str(), humStr.c_str(), presStr.c_str()).c_str();
 
             if (wxModuleType == 3) {
                 wxPayload += "Gas: ";
