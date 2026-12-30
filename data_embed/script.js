@@ -1651,7 +1651,7 @@ function signedHz(hz) {
 function calibrationText(calibration) {
     let text = "Not measured";
     if (calibration.error_ppm !== undefined) {
-        text = signedHz(calibration.error_hz) + " (" + (calibration.error_ppm >= 0 ? "+" : "") + calibration.error_ppm.toFixed(2) + " ppm), about 150 Hz either way";
+        text = signedHz(calibration.error_hz) + " (" + (calibration.error_ppm >= 0 ? "+" : "") + calibration.error_ppm.toFixed(2) + " ppm), about 50 Hz either way";
         if (calibration.measured_at) text += ", measured " + new Date(calibration.measured_at * 1000).toLocaleString();
     }
     return calibration.step && calibration.step !== "Done" ? text + ". " + calibration.step : text;

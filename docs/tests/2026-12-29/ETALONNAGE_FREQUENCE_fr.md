@@ -54,7 +54,7 @@ firmware.
 - Aucune comparaison avec une référence de fréquence indépendante.
 - Mesures en intérieur, sur une soirée : ni la température ni le vieillissement n'ont été étudiés.
 
-## Étalonnage intégré au firmware (en cours)
+## Étalonnage intégré au firmware
 
 La mesure est ajoutée au firmware du T-Beam 1W, après l'OTA2.12 : encart GNSS de la page Station, bouton
 « Measure frequency error ». La station émet dix trames à Power 0 sur la fréquence choisie, environ
@@ -73,12 +73,22 @@ essai, l'écart entre trames de même longueur est de 0,3 µs au plus :
 | 240 octets | 8 528 048,75 à 8 528 049,04 |
 | 24 octets | 1 482 993,44 à 1 482 993,49 |
 
-L'essai a été arrêté avant la fin : le GPS n'avait plus de satellites pour mesurer le quartz après les trames.
-**Il n'y a donc pas encore de résultat complet avec cette version.**
+Cet essai a été arrêté avant la fin, faute de satellites. Le 30 décembre, quatre étalonnages complets à la
+suite, avec l'OTA2.13 et 6 à 8 satellites, ont donné :
+
+| Essai | Quartz ESP32, avant puis après | Écart max. entre trames égales | Erreur du SX1262 | À 433,775 MHz |
+|---|---|---|---|---|
+| 1 | −7,81 puis −7,80 ppm | 0,49 µs | −0,49 ppm | −213 Hz |
+| 2 | −7,82 puis −7,88 ppm | 0,40 µs | −0,51 ppm | −221 Hz |
+| 3 | −7,94 puis −8,02 ppm | 0,06 µs | −0,56 ppm | −243 Hz |
+| 4 | −8,05 puis −8,11 ppm | 0,30 µs | −0,56 ppm | −242 Hz |
+
+Les quatre résultats tiennent dans 30 Hz et rejoignent la série 2 du firmware de mesure (−0,51 ppm). La page
+web affiche une incertitude de 50 Hz : elle couvre la répétabilité, pas une vérification par une
+référence indépendante.
+
+Avec cette valeur, d'environ −230 Hz au lieu de −170 Hz, les erreurs du tableau précédent baissent toutes
+de 60 Hz environ. Elles restent données à 150 Hz près, car elles s'ajoutent aux variations du FO lui-même.
 
 Le firmware ne donne pas de résultat si le PPS s'écarte de plus de 2 µs d'une seconde régulière, si le quartz
 varie de plus de 0,5 ppm, ou si des trames de même longueur diffèrent de plus de 5 µs.
-
-Reste à faire : quatre étalonnages concordants avec un bon GPS, puis la comparaison avec les −0,3 à −0,5 ppm
-du firmware de mesure. L'incertitude de 150 Hz affichée dans la page web sera revue à ce moment-là. Une valeur
-fausse (−0,48 ppm) de la première version reste en mémoire dans la carte d'essai jusqu'au prochain étalonnage.

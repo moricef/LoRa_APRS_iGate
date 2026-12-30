@@ -30,6 +30,6 @@ assert.equal(rows({receiving: false}).Satellites, undefined);
 const cal = {error_ppm: -0.4, error_hz: -174, measured_at: 0, running: false, step: ''};
 assert.equal(rows(fix)['Frequency error'], undefined);      // board without calibration
 assert.equal(rows({...fix, calibration: {running: false, step: ''}})['Frequency error'], 'Not measured');
-assert.equal(rows({...fix, calibration: cal})['Frequency error'], '-174 Hz (-0.40 ppm), about 150 Hz either way');
+assert.equal(rows({...fix, calibration: cal})['Frequency error'], '-174 Hz (-0.40 ppm), about 50 Hz either way');
 assert.match(rows({...fix, calibration: {...cal, running: true, step: 'Transmitting'}})['Frequency error'], /way\. Transmitting$/);
 console.log('PASS: GNSS table');
