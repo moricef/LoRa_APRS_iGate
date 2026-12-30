@@ -25,10 +25,12 @@ Les campagnes pilotées par Graywolf et l’envoi groupé d’une image sont pub
 depuis l’OTA2.8. La version actuelle est
 l’[OTA2.13](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.13-20261230).
 
-**Limite principale.** Une station ne peut servir une image que si le
-contrôleur et la cible s’entendent aussi directement. Servir une image à une
-station hors de portée du contrôleur n’est pas réalisé : il faut alors le
-transfert relayé, où le contrôleur envoie toute l’image.
+**Limite principale.** Dans les versions publiées, une station ne peut servir
+une image que si le contrôleur et la cible s’entendent aussi directement. Pour
+une cible hors de portée du contrôleur, il faut le transfert relayé, où le
+contrôleur envoie toute l’image. Le service à travers la station qui relaie est
+écrit sur une branche de développement et testé sur ordinateur seulement, pas
+encore par radio.
 
 P2 reste expérimentale. Le mécanisme actuel de mise à jour par radio ne peut
 pas modifier la table de partitions : les sites conservent donc leur table
@@ -100,9 +102,9 @@ installée jusqu’au prochain flash sur place.
 
 Les transferts servis par une station demandent deux liaisons radio directes
 avec la cible : celle de la station qui sert et celle du contrôleur, qui envoie
-lui-même les commandes signées, l’activation et la confirmation. Graywolf refuse
-**Served by** si un relais est réglé, et une station occupée à relayer refuse de
-servir. Le transfert d’origine, du contrôleur vers la cible, accepte un relais,
+lui-même les commandes signées, l’activation et la confirmation. Dans
+les versions publiées, Graywolf refuse **Served by** si un relais est réglé, et
+une station occupée à relayer refuse de servir. Le transfert d’origine, du contrôleur vers la cible, accepte un relais,
 mais n’utilise pas le dépôt d’images de ce relais. La TTGO de 4 Mo n’a pas de dépôt d’images
 avec la table actuelle. Son lecteur microSD reste une piste à étudier.
 
@@ -240,8 +242,8 @@ d’antenne.
 **Deux usages, deux méthodes.** Diffuser une nouvelle version : chaque station
 confirmée devient une source pour ses voisins directs, étape par étape, selon
 les décisions de l’opérateur. B peut servir l’image qu’il exécute ou, sur une carte de 8 Mo, une image de son
-dépôt. Cette diffusion s’arrête aujourd’hui aux stations que le contrôleur
-entend directement. Envoyer une image particulière à une station hors de
+dépôt. Dans les versions publiées, cette diffusion s’arrête aux stations que
+le contrôleur entend directement. Envoyer une image particulière à une station hors de
 portée du contrôleur : le transfert relayé existant.
 
 **Dépôt d’images.** Un relais pourrait aussi conserver une image qu’il
@@ -261,8 +263,9 @@ aussi 8 Mo. Seule la TTGO a 4 Mo.
 comme dans « Deux droits distincts » : le contrôleur autorise une cible et une
 image (SHA-256), la station qui sert l’image ne fournit que des données, et
 l’activation sur la cible reste signée par le contrôleur. Dans un transfert relayé, ces commandes signées passent par le relais. Pour une
-image servie par une station, ce passage reste à réaliser : la cible doit être à
-portée directe du contrôleur. Vérifier le SHA-256 seul n’autorise rien.
+image servie par une station, ce passage n’existe que sur la branche de
+développement : dans les versions publiées, la cible doit être à portée directe
+du contrôleur. Vérifier le SHA-256 seul n’autorise rien.
 
 **Tailles des différentiels sur les builds OTA2.3 publiés (TTGO, xdelta3 -9).**
 Elles dépassent les « quelques dizaines de Ko » espérées :
@@ -303,16 +306,17 @@ contrôleur Heltec V3.2. Il a aussi stocké une image dans le dépôt de SOMTNP 
 17,9 minutes.
 
 Il voulait ensuite que SOMTNP serve cette image à MINGMT. Son contrôleur n’est
-pas entendu de MINGMT, et ce cas n’est pas réalisé. La mise à jour a donc
+pas entendu de MINGMT, et la version publiée ne gère pas ce cas. La mise à jour a donc
 utilisé le transfert relayé : le contrôleur a renvoyé toute l’image, sans
 utiliser le dépôt.
 
 ## Travail restant, dans l’ordre proposé
 
-1. Servir une image à une cible hors de portée du contrôleur : la station qui
-   sert relaie les commandes signées, puis envoie l’image de son dépôt. Il faut
-   modifier Graywolf et le firmware de la station qui sert ; le besoin d’une
-   modification sur la cible reste à vérifier.
+1. Essayer par radio le service à une cible hors de portée du contrôleur : la
+   station qui sert relaie les commandes signées, puis envoie l’image de son
+   dépôt. Graywolf et le firmware de la station qui sert sont modifiés ; d’après
+   le code, la cible n’a pas à l’être, ce que l’essai doit confirmer. Une seule
+   station intermédiaire est possible : au-delà, rien n’est réalisé.
 2. Essayer le correctif sur une QRP Labs et en
    conditions réelles. Trancher sur P2 pour les TTGO : c’est la condition pour
    y stocker un correctif, et l’emplacement d’application y est plus petit. Sur

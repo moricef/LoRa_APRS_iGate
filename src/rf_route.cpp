@@ -174,6 +174,15 @@ void holdService() {hold.start(millis(),labota::ServiceHold::duration(LoRa_Utils
 bool serviceHeld() {return hold.active(millis());}
 void stopTransfer() {stop();}
 bool requiresRelay() {return role==ROLE_TARGET;}
+bool servesTarget(const uint8_t name[8],const uint8_t nonce[8]) {
+    // Only between the controller and the target themselves, for the session
+    // whose orders this station has just relayed.
+    return busy() && !strcmp(previousHop,controller) && !strcmp(nextHop,target) &&
+        address(name,target) && !memcmp(nonce,expectedNonce,8);
+}
+bool onTransferProfile() {return profile.mode!=labota::ProfileLease::NORMAL;}
+void keepServing() {if(busy()) {lastPacket=millis();profile.activity(lastPacket);}}
+void endServing() {if(busy()) {lastPacket=millis();profile.requestReturn(lastPacket);}}
 bool routedReply() {return replyContext;}
 size_t wrapReply(const uint8_t* f,size_t n,uint8_t* out) {return replyContext?encode(routeota::TARGET_RELAY,f,n,out):0;}
 bool configureTarget(const char* src,const char* relay,const char* encoded) {return save(ROLE_TARGET,src,Config.callsign.c_str(),relay,encoded);}

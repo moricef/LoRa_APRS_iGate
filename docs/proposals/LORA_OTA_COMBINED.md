@@ -23,10 +23,11 @@ reported in French: a
 Campaigns run by Graywolf and the shared transfer of one image have been
 published since OTA2.8. The current version is [OTA2.13](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.13-20261230).
 
-**Main limit.** A station can serve an image only if the controller and the
-target also hear each other directly. Serving an image to a station out of the
-controller's range is not implemented: that case needs the relayed transfer,
-where the controller sends the whole image.
+**Main limit.** In the published versions, a station can serve an image only if
+the controller and the target also hear each other directly. A target out of the
+controller's range needs the relayed transfer, where the controller sends the
+whole image. Serving through the relaying station is written on a development
+branch and tested on a computer only, not yet over radio.
 
 P2 stays experimental. The current radio update mechanism cannot change the
 partition table, so sites will keep their installed layout until the next
@@ -95,8 +96,9 @@ local reflash.
 
 Served transfers require two direct RF links to the target: one from the serving
 station, and one from the controller, which itself sends the signed commands, the
-activation and the confirmation. Graywolf refuses **Served by** when a relay is
-set, and a station busy relaying refuses to serve. The original
+activation and the confirmation. In the published versions, Graywolf
+refuses **Served by** when a relay is set, and a station busy relaying refuses to
+serve. The original
 controller-to-target transfer supports a relay, but does not use that relay's
 image depot. The 4 MB TTGO has no image depot with the current layout.
 Its microSD slot remains an option to investigate.
@@ -227,7 +229,7 @@ and then served by B to several neighbours, it also saves airtime.
 **Two uses, two methods.** Spreading a new release: each confirmed station
 becomes a source for its direct neighbours, step by step as the operator
 decides. B can serve the image it runs or, on an 8 MB board, an image from its depot.
-Today this spreading stops at the stations the controller hears directly. Sending a special image to
+In the published versions, this spreading stops at the stations the controller hears directly. Sending a special image to
 one station out of the controller's range: the existing relayed transfer.
 
 **Image depot.** A relay could also keep an image it does not run, for another
@@ -245,8 +247,8 @@ unused. The Heltec V3.2 (ESP32-S3FN8) also has 8 MB. Only the TTGO has 4 MB.
 "Two separate rights": the controller authorises one target and one image
 (SHA-256), the serving station only provides data, and activation on the target
 is still signed by the controller. In a relayed transfer, those signed commands go through the relay. For an image
-served by a station this is still to be implemented: the target must be within
-the controller's direct range. Checking the
+served by a station this exists only on the development branch: in the published
+versions, the target must be within the controller's direct range. Checking the
 SHA-256 alone does not authorise anything.
 
 **Delta sizes on the published OTA2.3 builds (TTGO, xdelta3 -9).** These are
@@ -284,16 +286,17 @@ SOMTNP and WHTANK directly, then MINGMT through SOMTNP, with a Heltec V3.2
 controller. He also stored an image in the SOMTNP depot in 17.9 minutes.
 
 He then wanted SOMTNP to serve that image to MINGMT. MINGMT does not hear his
-controller, and this case is not implemented. The update therefore used the
+controller, and the published version does not handle this case. The update therefore used the
 relayed transfer: the controller sent the whole image again, without using the
 depot.
 
 ## Remaining work, in the proposed order
 
-1. Serve an image to a target out of the controller's range: the serving station
-   relays the signed commands, then sends the image from its depot. Graywolf and
-   the firmware of the serving station have to change; whether the target needs a
-   change is still to be checked.
+1. Try over radio serving a target out of the controller's range: the serving
+   station relays the signed commands, then sends the image from its depot.
+   Graywolf and the firmware of the serving station are changed; from the code,
+   the target needs no change, which the trial must confirm. Only one station in
+   between is possible: nothing is implemented beyond that.
 2. Test the patch on a QRP Labs board and in the field.
    Decide on P2 for the TTGO: storing a patch there requires it, and its
    application slot is smaller. On 8 MB boards the patch goes into the image

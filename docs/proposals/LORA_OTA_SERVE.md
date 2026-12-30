@@ -32,8 +32,9 @@ A station updated by radio knows the size and SHA-256 of its running image
 
 1. Graywolf opens authenticated sessions with C and B on the normal profile.
    All three radios switch to the transfer profile before Graywolf sends
-   the signed manifest (`WINDOW_START`) to C. Served transfers require a
-   direct link. A route through a relay is unsupported.
+   the signed manifest (`WINDOW_START`) to C. B always needs a direct link to
+   C. When A does not hear C, B must also be the only relay to C: see
+   "Target out of the controller's range".
 2. Graywolf sends C a new signed command naming B as the serving source for
    this session. From then on C also accepts, from B only, untagged
    `WINDOW_DATA`, `WINDOW_QUERY`, `WINDOW_FINISH` and `RETURN_NORMAL` frames
@@ -53,6 +54,28 @@ A station updated by radio knows the size and SHA-256 of its running image
 Untagged frames can only write data that the final SHA-256 check then accepts
 or rejects. A forged frame can make the transfer fail; it cannot get an image
 activated.
+
+## Target out of the controller's range
+
+Status 30 December 2026: implemented on branch `feature/serve-relay` of both
+repositories, tested on a computer only, not yet over radio.
+
+B is the relay of the route A > C and the serving station. Graywolf probes B
+with `GET_STATUS` at offset `0x53525602` before it changes anything on C; B
+returns that value if its firmware can do both. A then sends its signed orders
+to C through B. B changes profile with the route, so Graywolf does not send it
+`PREPARE_FAST`. B accepts `SERVE` while relaying only for the target of its
+route and the session nonce it has just relayed. C needs no new firmware if it
+already supports served transfers: it accepts the direct frames of the station
+named by `SERVE_SOURCE` although its other orders come through a relay.
+
+A does not hear C's page acknowledgements. Progress comes from B's signed
+reports, or from the offsets of B's untagged queries, which are only an
+indication. The proof stays C's signed `WINDOW_FINISH` reply, requested through
+the relay on the normal profile, before activation.
+
+Limits: one relay only, which is the serving station; same service profile for
+A, B and C.
 
 ## Progress on the normal profile
 

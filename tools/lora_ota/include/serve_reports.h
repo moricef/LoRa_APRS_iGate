@@ -5,6 +5,8 @@ namespace labota {
 // Probe via GET_STATUS. Old firmware echoes the offset but never reports
 // this out-of-range value as its written byte count.
 constexpr uint32_t SERVE_REPORTS_V1=0x53525601;
+// Same probe: this station can serve the target it relays the orders of.
+constexpr uint32_t SERVE_RELAY_V1=0x53525602;
 
 struct ServeReports {
     static constexpr uint32_t INTERVAL_MS=60000, REPEAT_MS=1500;

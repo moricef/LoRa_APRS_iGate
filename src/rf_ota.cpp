@@ -611,6 +611,10 @@ void reply(const uint8_t* request,Status result) {
     }
     if(request[4]==GET_STATUS && get32(request+13)==SERVE_REPORTS_V1 && result==labota::OK)
         put32(frame+37,SERVE_REPORTS_V1);
+#ifdef ENABLE_RF_ROUTE
+    if(request[4]==GET_STATUS && get32(request+13)==labota::SERVE_RELAY_V1 && result==labota::OK)
+        put32(frame+37,labota::SERVE_RELAY_V1);
+#endif
     if(request[4]==GET_STATUS && get32(request+13)==SIGNED_MANIFEST_V1 && result==labota::OK)
         put32(frame+37,SIGNED_MANIFEST_V1);
     frame[41]=pending?1:0;
@@ -981,12 +985,13 @@ void tick() {
             }
         }
         if(server.active())server.tick(millis(),serverIo);
-        lastPacket=millis();profile.activity(lastPacket);
+        lastPacket=millis();profile.activity(lastPacket);RF_ROUTE::keepServing();
         if(!server.active()) {
             serving=false;
             Serial.printf("[RFOTA] Serving ended state=%u failure=%u written=%lu repairs=%lu\n",server.state,server.failure,
                 (unsigned long)server.lastWritten,(unsigned long)server.repairs);
             if(profile.mode==ProfileLease::FAST)profile.requestReturn(millis());
+            RF_ROUTE::endServing();
         }
     }
     if(deltaApply.state==DeltaApply::RUNNING) {
@@ -1015,7 +1020,8 @@ void tick() {
         if(previous==ProfileLease::FAST)cancel(); // inactivity abandons the session
         Serial.println("[RFOTA] Configured radio profile restored");
     }
-    if(armed && !serving && profile.mode==ProfileLease::NORMAL && reports.terminalDue(millis())) {
+    if(armed && !serving && profile.mode==ProfileLease::NORMAL && !RF_ROUTE::onTransferProfile() &&
+       reports.terminalDue(millis())) {
         sendServeStatus(peer,++reports.sequence,labota::OK,true);
         reports.sentFinal(millis());
     }
@@ -1221,9 +1227,12 @@ bool handle(const uint8_t* f,size_t n) {
         // target's durable offset 4, reply timeout in ms 4. The image may be
         // the running application or a complete depot slot.
         uint32_t size=get32(f+51);
-        const bool report=body==65 && f[99]==1 && profile.mode==ProfileLease::FAST;
+        const bool relayed=RF_ROUTE::servesTarget(f+35,f+43);
+        const bool report=body==65 && f[99]==1 &&
+            (profile.mode==ProfileLease::FAST || (relayed && RF_ROUTE::onTransferProfile()));
         if((body!=64 && !report) || offset)result=FORMAT;
-        else if(server.active() || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE || RF_ROUTE::busy())result=labota::BUSY;
+        else if(server.active() || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE ||
+                (RF_ROUTE::busy() && !relayed))result=labota::BUSY;
         else if(!(serverIo.part=servedImage(f+55,size,get32(f+87))))result=VERIFY;
         else {
             // Same rule as a relay: a station sharing the target's callsign

@@ -14,6 +14,12 @@ void holdService();
 bool serviceHeld();
 void stopTransfer();
 bool handle(const uint8_t*,size_t);
+// Serving the target of this relay route: the controller's orders to the target
+// go through this station, the image comes from its own flash.
+bool servesTarget(const uint8_t target[8],const uint8_t nonce[8]);
+bool onTransferProfile();
+void keepServing(); // the route and its profile outlive the page loop
+void endServing();  // back to the normal profile, route still open
 bool requiresRelay();
 bool routedReply();
 size_t wrapReply(const uint8_t*,size_t,uint8_t*);
@@ -43,6 +49,10 @@ inline void holdService() {}
 inline bool serviceHeld() {return false;}
 inline void stopTransfer() {}
 inline bool handle(const uint8_t*,size_t) {return false;}
+inline bool servesTarget(const uint8_t*,const uint8_t*) {return false;}
+inline bool onTransferProfile() {return false;}
+inline void keepServing() {}
+inline void endServing() {}
 inline bool requiresRelay() {return false;}
 inline bool routedReply() {return false;}
 inline size_t wrapReply(const uint8_t*,size_t,uint8_t*) {return 0;}
