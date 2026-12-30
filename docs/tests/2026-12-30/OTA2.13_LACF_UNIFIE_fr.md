@@ -41,8 +41,15 @@ Image complète signée (1 832 768 octets) envoyée directement par F4MLV-2 à B
 36 min 52 s, 448 pages, aucune perte de liaison. BALEST a redémarré sur la nouvelle image, reconnue à sa date de
 compilation, avec les mêmes réglages.
 
+## Version finale
+
+Les images recompilées avec la correction du format météo tournent sur GENATX, BALEST, le T-Beam 1W et F4MLV-2.
+Le T-Beam a émis une balise avec le champ météo activé, sans capteur : `g...t...` suit directement la position
+compressée. Les trois autres cartes l'ont reçue en texte et en LACF.
+
 ## Limites
 
+- Aucune mesure météo réelle : le banc n'a pas de capteur.
 - Mise à jour par radio essayée sur une seule carte, à courte distance.
 - QRP Labs : compilation seulement.
 - Peu de paquets, à courte distance : ces chiffres ne disent rien de la portée.
