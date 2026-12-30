@@ -20,6 +20,7 @@
 #include "board_pinout.h"
 #include "sleep_utils.h"
 #include "digi_utils.h"
+#include "thermal_utils.h"
 #include "lora_utils.h"
 #include "sd_utils.h"
 #include "telemetry_utils.h"
@@ -77,6 +78,7 @@ namespace SLEEP_Utils {
             esp_sleep_enable_timer_wakeup(timeToSleep * 1000000);   // 1 min = 60sec
             Serial.print("(Sleeping : "); Serial.print(timeToSleep); Serial.println("seconds)");
             delay(100);
+            THERMAL_Utils::fanOff();
             LoRa_Utils::wakeRadio();
             esp_light_sleep_start();
         }

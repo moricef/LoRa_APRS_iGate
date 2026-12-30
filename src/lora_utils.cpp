@@ -41,6 +41,7 @@
 #include "lacf_frame.h"
 #include "lacf_test.h"
 #include "telemetry_utils.h"
+#include "thermal_utils.h"
 #include "display.h"
 #include "utils.h"
 #include "lora_utils.h"
@@ -633,10 +634,23 @@ namespace LoRa_Utils {
         return frame;
     }
 
+    // Every blocking transmission goes through here, firmware updates included.
+    int transmitFrame(const uint8_t* data, size_t size) {
+        THERMAL_Utils::transmissionStarts();
+        const uint32_t start = millis();
+        const int state = radio.transmit(const_cast<uint8_t*>(data), size);
+        THERMAL_Utils::transmissionEnds(millis() - start);
+        return state;
+    }
+
     // Returns false only when deferIfBusy is set and the channel was busy:
     // the packet was not sent and stays with the caller.
     bool sendNewPacket(const String& rawPacket, const RxtRxContext* rxtContext, bool deferIfBusy) {
         if (!Config.loramodule.txActive) return true;
+        if (THERMAL_Utils::transmissionBlocked()) {
+            Utils::println("[TX] Packet dropped: power amplifier too hot");
+            return true;
+        }
         const int format = LACF::transmitFormat(Config.loramodule.txFormat,
                                                 rxtContext ? &rxtContext->nativeRxt : nullptr);
         if (format == 3 && !LACF::start()) Utils::println("[LACF] Codec not started");
@@ -810,7 +824,7 @@ namespace LoRa_Utils {
         int state;
         const unsigned long txStartMs = millis();
         if ((format == 1 || format == 3) && !native.empty()) {
-            state = radio.transmit(native.data(), native.size());
+            state = transmitFrame(native.data(), native.size());
             if (format == 3) {
                 const unsigned long txEndMs = millis();
                 if (sendingCapability && state == RADIOLIB_ERR_NONE) {
@@ -838,9 +852,9 @@ namespace LoRa_Utils {
             // sees and uploads the untouched text packet.
             const std::string frame = std::string("\x3c\xff\x01") + RXT_Protocol::toExtensionPayload(
                 std::string(finalPacket.c_str(), finalPacket.length()), Config.digi.regionalAliases.c_str());
-            state = radio.transmit(reinterpret_cast<const uint8_t*>(frame.data()), frame.size());
+            state = transmitFrame(reinterpret_cast<const uint8_t*>(frame.data()), frame.size());
             if (state == RADIOLIB_ERR_NONE && format == 2 && !native.empty()) {
-                state = radio.transmit(native.data(), native.size());
+                state = transmitFrame(native.data(), native.size());
             }
         }
         transmitFlag = true;
@@ -1001,7 +1015,7 @@ namespace LoRa_Utils {
             size_t count=RF_ROUTE::wrapReply(frame,size,routed);if(!count)return false;
             frame=routed;size=count;
         }
-        if (!Config.loramodule.txActive || size>255) return false;
+        if (!Config.loramodule.txActive || size>255 || THERMAL_Utils::transmissionBlocked()) return false;
         if (!otaFastProfile) changeFreqTx();
         if(channelAccess && Config.loramodule.cadActive && !tryChannelAccess()) {
             Serial.println("[LORA] OTA frame deferred: channel busy");
@@ -1009,7 +1023,7 @@ namespace LoRa_Utils {
             operationDone=false;transmitFlag=false;radio.startReceive();return false;
         }
         uint32_t estimatedAir=radio.getTimeOnAir(size);
-        int result=radio.transmit(const_cast<uint8_t*>(frame),size);
+        int result=transmitFrame(const_cast<uint8_t*>(frame),size);
         if(result!=RADIOLIB_ERR_NONE)Serial.printf("[LORA] OTA frame transmit error %d\n",result);
         if(!isOtaStatsRead(frame,size)) {
             portENTER_CRITICAL(&otaStatsMux);
@@ -1044,8 +1058,8 @@ namespace LoRa_Utils {
     }
 
     bool sendTestFrame(const uint8_t* frame, size_t size) {
-        if (!Config.loramodule.txActive || otaFastProfile) return false;
-        const int state = radio.transmit(const_cast<uint8_t*>(frame), size);
+        if (!Config.loramodule.txActive || otaFastProfile || THERMAL_Utils::transmissionBlocked()) return false;
+        const int state = transmitFrame(const_cast<uint8_t*>(frame), size);
         if (state != RADIOLIB_ERR_NONE) Serial.printf("[LORA] Test frame transmit error %d\n", state);
         return state == RADIOLIB_ERR_NONE;
     }
@@ -1274,7 +1288,7 @@ namespace LoRa_Utils {
     // adds a valid CRC, so only the application checks can refuse them.
     void transmitRawForTest(const uint8_t* data, size_t size) {
         if (Config.loramodule.txFreq != Config.loramodule.rxFreq) changeFreqTx();
-        const int state = radio.transmit(data, size);
+        const int state = transmitFrame(data, size);
         transmitFlag = true;
         LACF_Test::trace("[LACF-TX] state=" + String(state) + " mode=raw len=" + String(size) +
                          " hex=" + LACF::hex(data, size).c_str());

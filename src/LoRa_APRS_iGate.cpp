@@ -55,6 +55,7 @@ ___________________________________________________________________*/
 #include "syslog_utils.h"
 #include "rxt_syslog.h"
 #include "power_utils.h"
+#include "thermal_utils.h"
 #include "sleep_utils.h"
 #include "mqtt_utils.h"
 #include "lora_utils.h"
@@ -162,6 +163,7 @@ void setup() {
 }
 
 void loop() {
+    THERMAL_Utils::loop();
     RF_OTA::tick();RF_ROUTE::tick();
     REMOTE_CONFIG::loopRollback();
     if (Config.digi.ecoMode == 1) {

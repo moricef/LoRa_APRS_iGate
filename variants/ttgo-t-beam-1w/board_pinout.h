@@ -50,6 +50,7 @@
     #define GPS_PPS_PIN             7
     #define GPS_WAKEUP_PIN          16      // HIGH keeps the L76K awake
     #define FAN_PIN                 41
+    #define TEMP_PIN                14      // probe near the power amplifier
     #define INTERNAL_LED_PIN        18
     #define BUTTON_PIN              0
     #define BATTERY_PIN             4

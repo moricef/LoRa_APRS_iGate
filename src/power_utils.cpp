@@ -19,6 +19,7 @@
 #include "configuration.h"
 #include "battery_utils.h"
 #include "board_pinout.h"
+#include "thermal_utils.h"
 #include "power_utils.h"
 #include "wx_utils.h"
 #include "utils.h"
@@ -292,10 +293,7 @@ namespace POWER_Utils {
             vext_ctrl_ON();
         #endif
 
-        #ifdef FAN_PIN
-            pinMode(FAN_PIN, OUTPUT);
-            digitalWrite(FAN_PIN, HIGH);
-        #endif
+        THERMAL_Utils::setup();
 
         #ifdef GPS_WAKEUP_PIN
             pinMode(GPS_WAKEUP_PIN, OUTPUT);

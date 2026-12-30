@@ -29,6 +29,7 @@
 #include "power_utils.h"
 #include "syslog_utils.h"
 #include "A7670_utils.h"
+#include "thermal_utils.h"
 #include "lora_utils.h"
 #include "remote_config.h"
 #include "rf_ota.h"
@@ -463,6 +464,7 @@ namespace Utils {
             #ifdef VEXT_CTRL_PIN
                 digitalWrite(VEXT_CTRL_PIN, !VEXT_CTRL_ON_STATE);   // VEXT off before deep sleep (always, regardless of ecoMode)
             #endif
+            THERMAL_Utils::fanOff();
             LoRa_Utils::sleepRadio();
             #ifdef RADIO_VCC_PIN
                 digitalWrite(RADIO_VCC_PIN, LOW);   // cut LoRa module power (QRP Labs LightGateway) so it draws nothing while sleeping
