@@ -17,6 +17,7 @@
  */
 
 #include <ArduinoJson.h>
+#include "json_text.h"
 #include "map_utils.h"
 #include "ntp_utils.h"
 
@@ -108,7 +109,7 @@ namespace MAP_Utils {
 
         String buffer;
 
-        serializeJson(data, buffer);
+        JSON_TEXT::serialize(data, buffer);
 
         return buffer;
     }

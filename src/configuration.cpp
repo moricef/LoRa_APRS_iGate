@@ -341,7 +341,7 @@ bool Configuration::readFile() {
         loramodule.power                = data["lora"]["power"] | 20;
         loramodule.cadActive            = data["lora"]["cadActive"] | true;
         loramodule.txFormat             = data["lora"]["txFormat"] | 0;
-        if (loramodule.txFormat < 0 || loramodule.txFormat > 2) loramodule.txFormat = 0;
+        if (loramodule.txFormat < 0 || loramodule.txFormat > 3) loramodule.txFormat = 0;
 
         if (data["display"]["alwaysOn"].isNull() ||
             data["display"]["timeout"].isNull() ||

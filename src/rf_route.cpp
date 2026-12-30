@@ -7,6 +7,7 @@
 #include <esp_system.h>
 #include <SPIFFS.h>
 #include <ArduinoJson.h>
+#include "json_text.h"
 #include <ESPAsyncWebServer.h>
 #include <mbedtls/md.h>
 #include <mbedtls/base64.h>
@@ -435,7 +436,7 @@ void setupWeb(AsyncWebServer* server) {
             char hex[65]{};for(int i=0;i<32;i++)snprintf(hex+2*i,3,"%02x",desc.app_elf_sha256[i]);
             d["elf_sha256"]=hex;
         }
-        String body;serializeJson(d,body);r->send(200,"application/json",body);
+        String body;JSON_TEXT::serialize(d,body);r->send(200,"application/json",body);
     });
     server->on("/lab/ota/pause",HTTP_POST,[](AsyncWebServerRequest* r){
         if(!authenticated(r))return;

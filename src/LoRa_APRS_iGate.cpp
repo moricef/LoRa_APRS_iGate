@@ -58,6 +58,7 @@ ___________________________________________________________________*/
 #include "sleep_utils.h"
 #include "mqtt_utils.h"
 #include "lora_utils.h"
+#include "lacf_test.h"
 #include "wifi_utils.h"
 #include "digi_utils.h"
 #include "gps_utils.h"
@@ -336,6 +337,9 @@ void loop() {
         if (Config.aprs_is.active) APRS_IS_Utils::listenAPRSIS();          // listen received packet from APRSIS
 
         if (!RF_OTA::busy() && !RF_ROUTE::serviceHeld()) STATION_Utils::processOutputPacketBuffer();
+#ifdef LACF_RF_TEST
+        LACF_Test::loop();
+#endif
 
         #ifdef HAS_EPAPER   // Only consider updating every 10 seconds (when data to show is different from before)
             if(lastEpaperTime == 0 || millis() - lastEpaperTime > 10000) {

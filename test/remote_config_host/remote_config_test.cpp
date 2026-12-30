@@ -38,12 +38,13 @@ int main() {
     // Integers, names case-insensitive
     expect("LORA.TXFORMAT,?", "lora.txFormat=0");
     expect("lora.txformat,2", "lora.txFormat=2");
-    expect("LORA.TXFORMAT,3", "CFG RANGE");
+    expect("LORA.TXFORMAT,3", "lora.txFormat=3");      // LACF, experimental
+    expect("LORA.TXFORMAT,4", "CFG RANGE");
     expect("LORA.TXFORMAT,1X", "CFG VALUE");
     expect("LORA.TXFORMAT,", "CFG VALUE");
     expect("LORA.TXFORMAT", "CFG SYNTAX");
     expect("WIFI.AP,1", "CFG UNKNOWN");
-    check(Config.loramodule.txFormat == 2, "txFormat kept at 2");
+    check(Config.loramodule.txFormat == 3, "txFormat kept at 3");
 
     // Excluded settings
     expect("APRS_IS.PASSCODE,1", "CFG UNKNOWN");

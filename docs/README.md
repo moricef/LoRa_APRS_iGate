@@ -5,6 +5,24 @@ adresses publiques. Les essais datés, propositions en cours, présentations
 et archives sont classés séparément. Les anciens chemins publics des
 documents déplacés contiennent un lien vers leur nouvel emplacement.
 
+## Essais expérimentaux LACF
+
+- 26 décembre 2026 — [Tables LACF réduites et réunion avec l’OTA2.9, contrôles sur ordinateur et essai radio](tests/2026-12-26/LACF_TABLES_REDUITES_fr.md).
+
+- 15 décembre 2026 — [LACF 3.0.0-dev.2, deux relais, durées en SF12, interfaces de l’iGate et T-Deck physique](tests/2026-12-15/LACF_3_RF_fr.md) · [English](tests/2026-12-15/LACF_3_RF.md).
+
+- 14 décembre 2026 — [LACF 3.0.0-dev.2, contrôles sur ordinateur et compilation](tests/2026-12-14/LACF_3_DEV2_fr.md).
+
+- 3 novembre 2026 — LACF 2.0.0 :
+  [Français](tests/2026-11-03/LACF_V2_RF_20261103_fr.md)
+  · [PDF](tests/2026-11-03/LACF_V2_RF_20261103_fr.pdf)
+  · [English](tests/2026-11-03/LACF_V2_RF_20261103_en.md)
+  · [PDF](tests/2026-11-03/LACF_V2_RF_20261103_en.pdf).
+
+Ces comptes rendus décrivent des builds de laboratoire ; ils ne remplacent
+pas la spécification du format et ne correspondent pas aux firmwares
+publiés par le flasher.
+
 ## Références techniques
 
 | Sujet | Document | Statut |
