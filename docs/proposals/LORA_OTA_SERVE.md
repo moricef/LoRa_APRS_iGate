@@ -58,7 +58,8 @@ activated.
 ## Target out of the controller's range
 
 Status 30 December 2026 (OTA2.14, not published): implemented on branch `feature/serve-relay` of both
-repositories, tested on a computer only, not yet over radio.
+repositories, [verified over radio on the bench](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md)
+through one relay, then two. All bench stations were in range of each other.
 
 B is the last relay of the route to C and the serving station. Graywolf probes B
 with `GET_STATUS` at offset `0x53525602` before it changes anything on C; B

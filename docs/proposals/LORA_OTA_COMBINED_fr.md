@@ -31,7 +31,8 @@ une cible hors de portée du contrôleur, il faut le transfert relayé, où le
 contrôleur envoie toute l’image. Le service à travers un ou plusieurs relais, les campagnes qui avancent de
 proche en proche, l’envoi de pages compressées par Graywolf et le refus des
 versions plus anciennes sont écrits sur des branches de développement (OTA2.14)
-et testés sur ordinateur seulement, pas encore par radio.
+et [validés par radio sur le banc](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md),
+avec un puis deux relais. Ils ne sont pas publiés.
 
 P2 reste expérimentale. Le mécanisme actuel de mise à jour par radio ne peut
 pas modifier la table de partitions : les sites conservent donc leur table
@@ -316,11 +317,9 @@ utiliser le dépôt.
 
 ## Travail restant, dans l’ordre proposé
 
-1. Essayer par radio, en un seul passage de banc, ce que l’OTA2.14 ajoute et qui
-   n’est testé que sur ordinateur : le service à une cible hors de portée du
-   contrôleur à travers un relais, puis deux ; une campagne qui avance de proche
-   en proche ; les pages compressées, activation comprise ; le refus d’une
-   version plus ancienne.
+1. Essayer par radio le dépôt d’images compressées, puis publier l’ensemble.
+   Essayer le service à travers un relais entre des sites qui ne s’entendent pas
+   directement.
 2. Essayer le correctif sur une QRP Labs et en
    conditions réelles. Trancher sur P2 pour les TTGO : c’est la condition pour
    y stocker un correctif, et l’emplacement d’application y est plus petit. Sur

@@ -127,6 +127,7 @@ spécification actuelle.
 | 29 décembre 2026 | [Erreur de fréquence des stations et sens du FO](tests/2026-12-29/ETALONNAGE_FREQUENCE_fr.md) · T-Beam 1W étalonné par le PPS, puis quatre stations par leur FO |
 | 29 décembre 2026 | [Réponses de page perdues en liaison directe](tests/2026-12-29/REPONSES_PERDUES_DIRECT_fr.md) · 11 % des réponses masquées, aucune perte de liaison, installation confirmée |
 | 30 décembre 2026 | [OTA2.13 : une seule version avec LACF](tests/2026-12-30/OTA2.13_LACF_UNIFIE_fr.md) · réception et émission LACF, T-Beam 1W compris |
+| 30 décembre 2026 | [OTA2.14 : service à travers un puis deux relais](tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md) · campagne de proche en proche, pages compressées, version plus ancienne refusée |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans

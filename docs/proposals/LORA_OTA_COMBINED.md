@@ -28,8 +28,8 @@ the controller and the target also hear each other directly. A target out of the
 controller's range needs the relayed transfer, where the controller sends the
 whole image. Serving through one or more relays, campaigns that go on station by station,
 compressed pages sent by Graywolf and the refusal of older versions are written
-on development branches (OTA2.14) and tested on a computer only, not yet over
-radio.
+on development branches (OTA2.14), [verified over radio on the bench](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md)
+through one relay and two. They are not published.
 
 P2 stays experimental. The current radio update mechanism cannot change the
 partition table, so sites will keep their installed layout until the next
@@ -297,10 +297,8 @@ depot.
 
 ## Remaining work, in the proposed order
 
-1. Try over radio, in one bench trial, what OTA2.14 adds and what has only been
-   tested on a computer: serving a target out of the controller's range through
-   one relay, then through two; a campaign that goes on station by station;
-   compressed pages, activation included; the refusal of an older version.
+1. Try the compressed image depot over radio, then publish the whole. Try serving
+   through a relay between sites that do not hear each other directly.
 2. Test the patch on a QRP Labs board and in the field.
    Decide on P2 for the TTGO: storing a patch there requires it, and its
    application slot is smaller. On 8 MB boards the patch goes into the image
