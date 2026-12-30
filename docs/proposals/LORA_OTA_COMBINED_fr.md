@@ -128,7 +128,7 @@ Dans les versions publiées, Graywolf n’envoie pas de pages compressées : il
 transmet l’image complète sans compression, ou un correctif. La branche de
 développement les envoie ; les quatre images OTA2.13 sont alors réduites à
 environ 74 % de leur taille. Le dépôt peut aussi les garder compressées et les
-servir ainsi ; cette dernière fonction n’a été testée que sur ordinateur.
+servir ainsi : [validé par radio sur le banc](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md) avec l’OTA2.15.
 
 Cette série d’essais ne couvrait pas l’activation d’une image compressée, les
 transferts relayés sur ESP32-S3 / SX1262, les relais multiples, la portée ni le
@@ -317,7 +317,7 @@ utiliser le dépôt.
 
 ## Travail restant, dans l’ordre proposé
 
-1. Essayer par radio le dépôt d’images compressées, puis publier l’ensemble.
+1. Publier l’ensemble, dépôt d’images compressées compris.
    Essayer le service à travers un relais entre des sites qui ne s’entendent pas
    directement.
 2. Essayer le correctif sur une QRP Labs et en

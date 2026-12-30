@@ -122,8 +122,8 @@ Bench, TTGO LoRa32 V2.1 with SX1278, controller → one relay → target, same s
 In the published versions, Graywolf does not send compressed pages: it sends the
 complete image uncompressed, or a patch. The development branch sends them; the
 four OTA2.13 images then shrink to about 74% of their size. A depot can also keep
-them compressed and serve them as such; this last part has only been tested on a
-computer.
+them compressed and serve them as such:
+[validated by radio on the bench](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md) with OTA2.15.
 
 This bench series left compressed-image activation, ESP32-S3 / SX1262 relayed
 transfers, multiple relays, range and operation on a busy APRS channel untested.
@@ -297,7 +297,7 @@ depot.
 
 ## Remaining work, in the proposed order
 
-1. Try the compressed image depot over radio, then publish the whole. Try serving
+1. Publish the whole, compressed image depot included. Try serving
    through a relay between sites that do not hear each other directly.
 2. Test the patch on a QRP Labs board and in the field.
    Decide on P2 for the TTGO: storing a patch there requires it, and its

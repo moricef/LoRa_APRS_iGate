@@ -132,7 +132,9 @@ firmware it is running uncompressed.
 Earlier firmware ignores a depot index that lists a compressed image, so it
 cannot serve the container as if it were an image.
 
-Status on 30 December 2026: host tests and builds only, not yet tried by radio.
+Status on 30 December 2026: tried by radio on the bench, one image stored, served
+to a target through its serving station, installed and confirmed. Not yet tried
+through two relays, nor for a target that only takes plain images.
 
 ## Validation
 

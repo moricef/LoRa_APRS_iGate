@@ -37,6 +37,27 @@ le précédent. Graywolf rouvre maintenant la session avant ce délai (`04b21064
 fermeture de session. Graywolf a attendu son expiration ; l’installation était
 déjà vérifiée.
 
+## Dépôt compressé (OTA2.15)
+
+GENATX, mise en OTA2.15 par USB, garde l’image TTGO P2 compressée et la sert
+telle quelle à BALEST, encore en OTA2.14.
+
+| Étape | Durée totale | Résultat |
+|---|---|---|
+| Image rangée dans le dépôt de GENATX | 25 min 51 s | 1 379 555 octets envoyés pour une image de 1 836 352 (75,1 %), 1 bloc renvoyé, SHA-256 vérifié |
+| BALEST servie par GENATX, ordres à travers GENATX | 26 min 19 s | 63 blocs renvoyés, image vérifiée après 19 min 09 s ; OTA2.15 activée, confirmée et relue par radio, réglages inchangés |
+
+Trois tentatives ont échoué avant celle-ci :
+
+- à la première, F4MLV-17 gardait son rôle de relais de l’essai précédent et
+  répétait les ordres en même temps que GENATX. Graywolf ne retire pas encore un
+  relais devenu inutile ; ce rôle a été retiré par une commande signée ;
+- à la deuxième, trois demandes d’ouverture de session sont restées sans réponse
+  sur le canal APRS. Un contrôle avec les consoles a montré des erreurs de CRC sur
+  ce canal. Graywolf fait maintenant six demandes ;
+- à la troisième, GENATX, alimentée par un hub USB, s’est arrêtée quand ce hub
+  s’est déconnecté.
+
 ## Version plus ancienne
 
 Manifestes signés par l’opérateur, proposés à GENATX en OTA2.14, sans envoi
@@ -52,7 +73,7 @@ d’image :
 
 - Toutes les stations du banc s’entendent directement. Les ordres passaient par
   les relais, mais l’essai ne mesure ni la portée ni les pertes d’un site réel.
-- Le dépôt compressé n’était pas dans ces firmwares : il n’est testé que sur
-  ordinateur.
+- Le dépôt compressé n’a pas été servi à travers deux relais, ni à une cible qui
+  ne prend que des images non compressées.
 - L’accord explicite pour installer une version plus ancienne n’a pas été essayé
   par radio.
