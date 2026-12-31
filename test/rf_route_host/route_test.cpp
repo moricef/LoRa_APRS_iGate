@@ -63,6 +63,8 @@ int main() {
     transmit(order("R2",8,5),true);assert(controller.empty() && r2->orders.empty());
     transmit(order("OTHER",8,5));assert(controller.empty());
     transmit(order("R2",16,5,Bytes(100)));assert(controller.empty() && r2->orders.empty()); // no image towards a relay
+    transmit(order("R2",42,5));assert(answered(42,"R2") && r2->orders.size()==1); // its depot inventory
+    r2->orders.clear();
 
     // The whole route takes the transfer profile with the target.
     Bytes lease{2,0,60,0x19,0xe5,0xf5,0x20,0,7,0xa1,0x20,7,5,9};

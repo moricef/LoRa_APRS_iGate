@@ -44,11 +44,11 @@ inline bool validNeighbours(const char* self,const char* controller,const char* 
         strcmp(previous,target) && strcmp(next,controller);
 }
 // Orders a relay passes on to a relay further along the route: the session,
-// status, serving and restart orders. Never the profile change or the image,
-// which concern the target. The last relay has no relay after it.
+// status, serving, restart and depot inventory orders. Never the profile change
+// or the image, which concern the target. The last relay has no relay after it.
 constexpr uint8_t SERVE_STATUS_OP=38;
 inline bool relayOrder(uint8_t op,bool relaysFollow) {
-    return relaysFollow && (op==5 || op==6 || op==8 || (op>=37 && op<=40));
+    return relaysFollow && (op==5 || op==6 || op==8 || (op>=37 && op<=40) || op==42);
 }
 // A signed report that a serving relay sends on its own, 71 bytes.
 inline bool serveReport(const uint8_t* inner,size_t size,const char* target) {
