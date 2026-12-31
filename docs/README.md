@@ -129,6 +129,7 @@ spécification actuelle.
 | 30 décembre 2026 | [OTA2.13 : une seule version avec LACF](tests/2026-12-30/OTA2.13_LACF_UNIFIE_fr.md) · réception et émission LACF, T-Beam 1W compris |
 | 30 décembre 2026 | [OTA2.14 : service à travers un puis deux relais](tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md) · campagne de proche en proche, pages compressées, version plus ancienne refusée |
 | 31 décembre 2026 | [Retrait des relais d’une ancienne route](tests/2026-12-31/RETRAIT_ANCIENS_RELAIS_fr.md) · F4MLV-17 perd son rôle quand la route de BALEST change |
+| 31 décembre 2026 | [OTA2.16 : image compressée à travers deux relais](tests/2026-12-31/SERVICE_COMPRESSE_DEUX_RELAIS_OTA2.16_fr.md) · demande d’inventaire du dépôt transmise par les relais |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans
