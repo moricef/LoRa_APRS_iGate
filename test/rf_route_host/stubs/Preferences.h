@@ -8,7 +8,9 @@ class Preferences {
 public:
     bool begin(const char* n,bool=false) {prefix=std::string(n)+'/';return true;}
     void end() {}
-    void clear() {for(auto i=values.begin();i!=values.end();)i=i->first.rfind(prefix,0)==0?values.erase(i):std::next(i);}
+    inline static bool clearFails=false;
+    bool remove(const char* k) {return values.erase(prefix+k)!=0;}
+    bool clear() {if(clearFails)return false;for(auto i=values.begin();i!=values.end();)i=i->first.rfind(prefix,0)==0?values.erase(i):std::next(i);return true;}
     bool isKey(const char* k) {return values.count(prefix+k);}
     String getString(const char* k,const String& d) {return isKey(k)?String(values[prefix+k]):d;}
     size_t putString(const char* k,const char* v) {values[prefix+k]=v;return strlen(v);}

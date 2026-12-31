@@ -464,7 +464,7 @@ namespace LoRa_Utils {
         if (state != RADIOLIB_ERR_NONE) {
             Utils::println("Starting LoRa failed! State: " + String(state));
             REMOTE_CONFIG::restorePrevious();   // after an unconfirmed remote change: restarts on the previous link
-            while (true);
+            while (true) { delay(60000); REMOTE_CONFIG::restorePrevious(); }
         }
         #if defined(HAS_SX1262) || defined(HAS_SX1268) || defined(HAS_LLCC68)
             radio.setDio1Action(setFlag);
@@ -517,7 +517,7 @@ namespace LoRa_Utils {
         } else {
             Utils::println("Starting LoRa failed! State: " + String(state));
             REMOTE_CONFIG::restorePrevious();
-            while (true);
+            while (true) { delay(60000); REMOTE_CONFIG::restorePrevious(); }
         }
     }
 

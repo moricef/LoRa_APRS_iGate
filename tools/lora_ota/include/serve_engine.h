@@ -27,6 +27,9 @@ struct ServeEngine {
     // controller hears the target's answer and sends its orders right then.
     static constexpr unsigned LISTEN_EVERY=3;
     static constexpr uint32_t LISTEN_MS=400;
+    // A radio that refuses to transmit (error, amplifier too hot) is tried
+    // again, within the 60 s the target keeps its session.
+    static constexpr uint32_t SEND_RETRY_MS=500,SEND_PATIENCE_MS=45000;
 
     State state=IDLE;
     Failure failure=NONE;
@@ -37,6 +40,7 @@ struct ServeEngine {
     uint32_t listenUntil=0;
     bool listenPending=false,listening=false;
     bool waiting=false,stopping=false;
+    bool refused=false;uint32_t refusedSince=0,retryAt=0;
 
     // start: the durable offset the target reported for this manifest.
     bool begin(const uint8_t ownAddress[8],const uint8_t targetAddress[8],const uint8_t sessionNonce[8],
@@ -47,7 +51,7 @@ struct ServeEngine {
            !ownAddress[0] || !targetAddress[0] || !memcmp(sessionNonce,zero,8) || !replyTimeoutMs)return false;
         memcpy(self,ownAddress,8);memcpy(target,targetAddress,8);memcpy(nonce,sessionNonce,8);
         total=imageSize;position=start;timeoutMs=replyTimeoutMs;repairs=0;failure=NONE;stopping=false;
-        sinceListen=0;listenPending=listening=false;
+        sinceListen=0;listenPending=listening=false;refused=false;
         if(position==total)enter(FINISHING);else openPage();
         return true;
     }
@@ -62,6 +66,7 @@ struct ServeEngine {
     bool active() const {return state!=IDLE && state!=DONE && state!=FAILED;}
 
     void tick(uint32_t now,ServeIo& io) {
+        if(refused && int32_t(now-retryAt)<0)return;
         if(listenPending) {listenPending=false;listening=true;listenUntil=now+LISTEN_MS;return;}
         if(listening) {
             if(int32_t(now-listenUntil)<0)return;
@@ -74,21 +79,21 @@ struct ServeEngine {
                 uint32_t size=std::min(WINDOW_CHUNK,position+length-offset);
                 uint8_t block[WINDOW_CHUNK];
                 if(!io.read(offset,block,size)) {fail(READ);return;}
-                if(!sendFrame(io,WINDOW_DATA,offset,block,size)) {fail(SEND);return;}
-                ++nextIndex;return;
+                if(!sendFrame(io,WINDOW_DATA,offset,block,size)) {sendRefused(now);return;}
+                refused=false;++nextIndex;return;
             }
             enter(QUERYING);return;
         }
         if(!waiting) {
             if(state==QUERYING) {
                 uint8_t body[4];put32(body,mask);
-                if(!sendFrame(io,WINDOW_QUERY,position,body,4)) {fail(SEND);return;}
+                if(!sendFrame(io,WINDOW_QUERY,position,body,4)) {sendRefused(now);return;}
             } else if(state==FINISHING) {
-                if(!sendFrame(io,WINDOW_FINISH,total,nullptr,0)) {fail(SEND);return;}
+                if(!sendFrame(io,WINDOW_FINISH,total,nullptr,0)) {sendRefused(now);return;}
             } else if(state==RETURNING) {
-                if(!sendFrame(io,SERVED_RETURN_NORMAL,0,nullptr,0)) {fail(SEND);return;}
+                if(!sendFrame(io,SERVED_RETURN_NORMAL,0,nullptr,0)) {sendRefused(now);return;}
             } else return;
-            waiting=true;++tries;waitUntil=now+timeoutMs;return;
+            refused=false;waiting=true;++tries;waitUntil=now+timeoutMs;return;
         }
         if(int32_t(now-waitUntil)<0)return;
         waiting=false;
@@ -137,6 +142,11 @@ private:
     }
     void enter(State next) {state=next;waiting=false;tries=0;}
     void finishReturn() {if(stopping)fail(STOPPED);else state=DONE;}
+    void sendRefused(uint32_t now) {
+        if(!refused) {refused=true;refusedSince=now;}
+        if(uint32_t(now-refusedSince)>=SEND_PATIENCE_MS) {fail(SEND);return;}
+        retryAt=now+SEND_RETRY_MS;
+    }
     void fail(Failure why) {failure=why;state=FAILED;waiting=false;}
     bool sendFrame(ServeIo& io,uint8_t op,uint32_t offset,const uint8_t* body,size_t size) {
         uint8_t f[255]{};

@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <SPIFFS.h>
+#include "config_file_store.h"
 #include "remote_config.h"
 
 // Rollback of a remote radio link change. Two files in SPIFFS:
@@ -8,26 +9,12 @@
 namespace REMOTE_CONFIG {
 
     namespace {
-        const char* kConfig   = "/igate_conf.json";
         const char* kPrevious = "/igate_conf.prev.json";
         const char* kPending  = "/cfg_confirm";
         bool          waiting = false;
         unsigned long started = 0;
 
-        bool copyFile(const char* from, const char* to) {
-            File in = SPIFFS.open(from, "r");
-            if (!in) return false;
-            File out = SPIFFS.open(to, "w");
-            if (!out) { in.close(); return false; }
-            uint8_t buffer[256];
-            size_t n;
-            bool ok = true;
-            while ((n = in.read(buffer, sizeof buffer)) > 0)
-                if (out.write(buffer, n) != n) { ok = false; break; }
-            in.close();
-            out.close();
-            return ok;
-        }
+        bool          keptNow = false;    // rollback files created by the COMMIT in progress
     }
 
     void setupRollback() {
@@ -44,11 +31,12 @@ namespace REMOTE_CONFIG {
     bool linkConfirmationPending() { return waiting || SPIFFS.exists(kPending); }
 
     bool beforeCommit() {
+        keptNow = false;
         if (!linkStaged()) return true;
         // A rollback target already exists (change committed but not yet
         // restarted, or not yet confirmed): keep the last confirmed file.
         if (linkConfirmationPending()) return true;
-        if (!copyFile(kConfig, kPrevious)) {
+        if (!CONFIG_FILE::keepCopy(SPIFFS, kPrevious)) {
             Serial.println("Remote radio change: previous configuration not kept, not saved");
             return false;
         }
@@ -59,7 +47,15 @@ namespace REMOTE_CONFIG {
         }
         flag.print("1");
         flag.close();
+        keptNow = true;
         return true;
+    }
+
+    void commitFailed() {
+        if (!keptNow) return;
+        keptNow = false;
+        SPIFFS.remove(kPending);
+        SPIFFS.remove(kPrevious);
     }
 
     std::string confirm() {
@@ -77,14 +73,17 @@ namespace REMOTE_CONFIG {
 
     void restorePrevious() {
         if (!waiting) return;
+        if (!CONFIG_FILE::restore(SPIFFS, kPrevious)) {
+            Serial.println("Remote radio change not confirmed: previous configuration not restored, trying again in 1 min");
+            started = millis() - (kConfirmMinutes - 1) * 60000UL;
+            return;
+        }
         waiting = false;
         Serial.println("Remote radio change not confirmed: previous configuration restored");
-        if (copyFile(kPrevious, kConfig)) {
-            SPIFFS.remove(kPending);
-            SPIFFS.remove(kPrevious);
-            delay(200);
-            ESP.restart();
-        }
+        SPIFFS.remove(kPending);
+        SPIFFS.remove(kPrevious);
+        delay(200);
+        ESP.restart();
     }
 
 }

@@ -142,6 +142,23 @@ int main() {
         }
         assert(e.state==ServeEngine::DONE && windows==1); // 4 pages: one window after the third
     }
+    // A radio that refuses to transmit is tried again; nothing is skipped.
+    for(uint32_t blocked:{30000U,60000U}) {
+        struct Hot : Station {
+            using Station::Station;
+            uint32_t from=0,to=0,*clock=nullptr;
+            bool send(const uint8_t* f,size_t n) override {
+                return *clock>=from && *clock<to?false:Station::send(f,n);
+            }
+        };
+        Target t;t.store.expected=&image;assert(t.pages.start(manifest,40)==OK);assert(t.source.set(serving,8));
+        uint32_t now=0;Hot io(image,t);io.clock=&now;io.from=100;io.to=100+blocked;ServeEngine e;
+        assert(e.begin(serving,t.self,t.nonce,size,0,20000));
+        run(e,io,t,now);
+        if(blocked<ServeEngine::SEND_PATIENCE_MS)
+            assert(e.state==ServeEngine::DONE && t.pages.state==READY && e.repairs==0);
+        else assert(e.state==ServeEngine::FAILED && e.failure==ServeEngine::SEND && now<=100+ServeEngine::SEND_PATIENCE_MS+20);
+    }
     puts("serve engine: repairs, resume, unauthorised source, SHA refusal, read failure and stop passed");
     return 0;
 }

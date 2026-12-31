@@ -97,5 +97,10 @@ int main() {
     // A target heard by the controller's own relay: R1 serves, no relay before it.
     assert(!r1->relay("R1","R2","","")) ;assert(!r2->target("R2","R1"));assert(!r1->behind());
     name(target,"R2");transmit(order("R2",8,9));assert(r1->serves(target,nonce) && answered(8,"R2"));
+    // A role that could not be erased from the settings is not reported as
+    // removed: it would come back at the next boot.
+    transmit(order("R2",5,9));pass(1000);
+    char text[72];assert(r1->off(true));r1->describe(text,sizeof text);assert(strstr(text,"ROUTE RELAY"));
+    assert(!r1->off(false));r1->describe(text,sizeof text);assert(!strstr(text,"RELAY"));
     puts("routes: sessions, serving relay, reports and orders through a relay chain");
 }

@@ -28,6 +28,7 @@
 #include "remote_signing_key.h"
 #endif
 #include "firmware_build.h"
+#include "recent_answers.h"
 
 
 extern Configuration                    Config;
@@ -44,11 +45,14 @@ extern String                           versionNumber;
 
 namespace QUERY_Utils {
 
+    static RecentAnswers recentAnswers;
+
     String process(const String& query, const String& station, bool queryFromAPRSIS, bool thirdParty,
                    const String& responder) {
         String answer;
         String effectiveQuery = query;
         bool authenticatedCommand = false;
+        uint64_t acceptedCounter = 0;
         const bool authenticationEnabled = REMOTE_AUTH::configured();
 
         if (query.startsWith("!RC1:")) {
@@ -69,6 +73,8 @@ namespace QUERY_Utils {
                 if (authentication.counter + 64 <= REMOTE_AUTH::acceptedCounter())
                     answer = REMOTE_AUTH::counterAnswer(station, Config.callsign,
                                                         REMOTE_AUTH::base36(authentication.counter));
+                // Repeated because its answer did not arrive: send that again.
+                if (answer == "") answer = recentAnswers.repeat(authentication.counter, millis()).c_str();
                 if (answer == "") return "";
             } else if (authentication.status != REMOTE_AUTH::Status::Accepted) {
                 if (station == Config.remoteManagement.authController) {
@@ -79,6 +85,7 @@ namespace QUERY_Utils {
             } else {
                 effectiveQuery = "?" + authentication.command;
                 authenticatedCommand = true;
+                acceptedCounter = authentication.counter;
                 Serial.printf("Authenticated remote command accepted at counter %llu\n",
                               static_cast<unsigned long long>(authentication.counter));
             }
@@ -249,7 +256,10 @@ namespace QUERY_Utils {
                     LoraModule running;
                     REMOTE_CONFIG::applyStagedLink(running);        // the file gets the staged link
                     if (pendingTxOff) Config.loramodule.txActive = false;   // save TX as it will be once the answer is sent
-                    Config.writeFile();
+                    if (!Config.writeFile()) {
+                        REMOTE_CONFIG::commitFailed();
+                        answer = "WRITE FAILED, NOT SAVED";
+                    }
                     if (pendingTxOff) Config.loramodule.txActive = true;
                     REMOTE_CONFIG::restoreRunningLink(running);     // keep the boot link until the restart
                 }
@@ -257,6 +267,7 @@ namespace QUERY_Utils {
         }
 
         if (answer == "") return "";
+        if (authenticatedCommand) recentAnswers.remember(acceptedCounter, answer.c_str(), millis());
 
         String queryAnswer;
         if (queryFromAPRSIS) {

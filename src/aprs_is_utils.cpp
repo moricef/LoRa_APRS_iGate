@@ -18,6 +18,7 @@
 
 #include <APRSPacketLib.h>
 #include <WiFiClient.h>
+#include "reply_pause.h"
 #include "configuration.h"
 #include "network_manager.h"
 #include "aprs_is_utils.h"
@@ -193,7 +194,11 @@ namespace APRS_IS_Utils {
                 addToBuffer += processedSender;
                 addToBuffer += ":";
                 addToBuffer += ack.c_str();
-                STATION_Utils::addToOutputPacketBuffer(addToBuffer);
+                // Three bytes come before the text on the air.
+                const uint32_t pause = !decision.executeQuery ? 0 : REPLY_PAUSE::afterAck(
+                    std::string(addToBuffer.c_str(), addToBuffer.indexOf("::")),
+                    LoRa_Utils::otaTimeOnAirMs(addToBuffer.length() + 3));
+                STATION_Utils::addToOutputPacketBuffer(addToBuffer, false, false, pause);
             } else {
                 Serial.println("APRS message ACK suppressed: invalid sender or message number");
             }

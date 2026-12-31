@@ -14,6 +14,7 @@ public:
     String(const std::string& text) : value(text) {}
     String(char character) : value(1, character) {}
     String(int number) : value(std::to_string(number)) {}
+    String(long number) : value(std::to_string(number)) {}
     String(unsigned int number) : value(std::to_string(number)) {}
     String(double number, unsigned int precision) {
         char buffer[64];

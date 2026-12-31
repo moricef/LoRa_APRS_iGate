@@ -28,6 +28,9 @@
 #include "group_transfer.h"
 #include "serve_engine.h"
 #include "serve_reports.h"
+#include "confirm_window.h"
+#include "recent_answers.h"
+#include "reply_pause.h"
 #include "version_order.h"
 #include "delta_apply.h"
 #include "depot_flash.h"
@@ -65,6 +68,9 @@ labota::GroupTransfer groupTransfer;
 constexpr uint8_t SERVE=37,SERVE_STATUS=38,SERVE_STOP=39,RESTART=40,DEPOT_SELECT=41,DEPOT_STATUS=42;
 labota::ServeEngine server;
 ServeReports reports;
+uint8_t servedOrder[65]{};size_t servedOrderSize=0; // the SERVE being executed
+ConfirmWindow confirmWindow;
+RecentAnswers recentControl;
 bool serving=false;
 struct PartitionServeIo : labota::ServeIo {
     const esp_partition_t* part=nullptr;
@@ -519,7 +525,7 @@ bool radioStateReply(const uint8_t* request,Status result) {
     uint8_t digest[32];if(!REMOTE_AUTH::otaTag(f,72,digest))return false;
     memcpy(f+72,digest,16);return LoRa_Utils::sendOtaFrame(f,sizeof f);
 }
-void sendServeStatus(const uint8_t* recipient,uint32_t offset,Status result,bool report) {
+bool sendServeStatus(const uint8_t* recipient,uint32_t offset,Status result,bool report) {
     uint8_t frame[71]{};
     memcpy(frame,"\x3c\xff\x7e\x02",4);frame[4]=ACK;
     memcpy(frame+5,nonce,8);put32(frame+13,offset);frame[18]=20;
@@ -531,20 +537,23 @@ void sendServeStatus(const uint8_t* recipient,uint32_t offset,Status result,bool
     uint8_t digest[32];
     if(REMOTE_AUTH::otaTag(frame,55,digest)) {
         memcpy(frame+55,digest,16);
-        LoRa_Utils::sendOtaFrame(frame,sizeof frame,report);
+        return LoRa_Utils::sendOtaFrame(frame,sizeof frame,report);
     }
+    return false;
 }
-void sendReport() {
+bool sendReport() {
     const bool relayed=RF_ROUTE::behindRelays();
     if(relayed)RF_ROUTE::sendUpstream(true);
-    sendServeStatus(peer,++reports.sequence,labota::OK,true);
+    const bool sent=sendServeStatus(peer,++reports.sequence,labota::OK,true);
     if(relayed)RF_ROUTE::sendUpstream(false);
+    return sent;
 }
 void traceHello(const uint8_t* request,const char* event) {
     if(request[4]==HELLO)
         Serial.printf("[RFOTA] HELLO offset=%lu %s\n",(unsigned long)get32(request+13),event);
 }
 
+uint32_t staleCounter=0; // highest HELLO counter, for the answer to an older one
 void reply(const uint8_t* request,Status result) {
     uint8_t frame[160]{};memcpy(frame,"\x3c\xff\x7e\x02",4);frame[4]=ACK;
     memcpy(frame+5,nonce,8);memcpy(frame+13,request+13,4);
@@ -554,6 +563,7 @@ void reply(const uint8_t* request,Status result) {
     windowOp=windowOp || request[4]==24 || request[4]==26;
 #endif
     frame[35]=request[4];frame[36]=result;put32(frame+37,windowOp?win->written:session.written);
+    if(request[4]==HELLO && result==COUNTER)put32(frame+37,staleCounter);
 #ifdef RFOTA_DIAGNOSTICS
     if(request[4]==24) {
         frame[41]=pageStorage.cutPaused?1:0;put32(frame+42,pageStorage.cutOffset);
@@ -774,7 +784,7 @@ namespace RF_OTA {
 void earlyBoot() {
     esp_ota_img_states_t state;
     pending=esp_ota_get_state_partition(esp_ota_get_running_partition(),&state)==ESP_OK && state==ESP_OTA_IMG_PENDING_VERIFY;
-    bootAt=millis();
+    bootAt=millis();confirmWindow.begin(bootAt);
     // Read and clear the radio activation mark on every boot, so that a
     // stale mark never applies to a later image.
     bool radioActivated=false;
@@ -865,17 +875,39 @@ bool sendControlText(const String& controller,const String& local,const String& 
 // repeated copy, or for a deadline if this node does not hear the relay.
 struct PendingReply {
     bool active=false,switchFast=false,returnNormal=false;
+    bool paused=false; // acknowledged; the relays of the return path repeat that first
     uint16_t lease=0;uint32_t deadline=0;
     String controller,local,ackId,answer,envelope;
 } pendingReply;
+uint32_t pauseAfterAck(const String& controller,const String& local,const String& ackId) {
+    const String header=STATION_Utils::localReplyHeader(local,controller,false);
+    return REPLY_PAUSE::afterAck(std::string(header.c_str()),
+        LoRa_Utils::otaTimeOnAirMs(3+header.length()+12+3+ackId.length()));
+}
 void flushPendingReply(const char* why) {
     if(!pendingReply.active)return;
     PendingReply r=pendingReply;pendingReply.active=false;
     Serial.printf("[RFOTA] Deferred reply released: %s\n",why);
-    if(r.ackId.length())sendControlText(r.controller,r.local,"ack"+r.ackId);
+    if(r.ackId.length()) {
+        sendControlText(r.controller,r.local,"ack"+r.ackId);
+        const uint32_t pause=pauseAfterAck(r.controller,r.local,r.ackId);
+        if(pause && strcmp(why,"newer command")) {
+            pendingReply=r;pendingReply.active=pendingReply.paused=true;pendingReply.ackId="";
+            pendingReply.deadline=millis()+pause;return;
+        }
+    }
     bool sent=sendControlText(r.controller,r.local,r.answer);
     if(sent && r.switchFast)profile.prepare(millis(),r.lease);
     if(sent && r.returnNormal)cancel();
+}
+// Sends an answer whose command has been acknowledged, after the pause.
+void deferAnswer(const String& controller,const String& local,const String& answer,const String& envelope,
+        uint32_t pause,bool switchFast=false,uint16_t lease=0,bool returnNormal=false) {
+    pendingReply={};
+    pendingReply.active=pendingReply.paused=true;pendingReply.switchFast=switchFast;pendingReply.returnNormal=returnNormal;
+    pendingReply.lease=lease;pendingReply.deadline=millis()+pause;
+    pendingReply.controller=controller;pendingReply.local=local;pendingReply.answer=answer;pendingReply.envelope=envelope;
+    if(!pause)flushPendingReply("no relay");
 }
 bool handleAprsControl(const String& packet) {
     // Only direct RF APRS messages, addressed to this node, from the configured
@@ -915,7 +947,8 @@ bool handleAprsControl(const String& packet) {
     if(auth.status==REMOTE_AUTH::Status::Replay) {
         // The relay's copy of a command answered later: the channel is free now.
         if(pendingReply.active && pendingReply.envelope==envelope && !relayExpected) {
-            flushPendingReply("relay repeat heard");return true;
+            if(!pendingReply.paused)flushPendingReply("relay repeat heard");
+            return true;
         }
         if(!messageId.isEmpty())sendText("ack"+messageId);
         // Older than the replay window: not executed; the controller lost
@@ -923,6 +956,11 @@ bool handleAprsControl(const String& packet) {
         if(auth.counter+64<=REMOTE_AUTH::acceptedCounter()) {
             String answer=REMOTE_AUTH::counterAnswer(controller,Config.callsign,REMOTE_AUTH::base36(auth.counter));
             if(!answer.isEmpty())sendText(answer);
+        } else {
+            // Repeated because its answer did not arrive: send that again.
+            const String answer=recentControl.repeat(auth.counter,millis()).c_str();
+            if(!answer.isEmpty())deferAnswer(controller,local,answer,envelope,
+                messageId.isEmpty()?0:pauseAfterAck(controller,local,messageId));
         }
         return true;
     }
@@ -959,11 +997,13 @@ bool handleAprsControl(const String& packet) {
     } else if(!aprsProfileSelected)answer="OTA SET PROFILE FIRST";
     else if(!LoRa_Utils::configureOtaFastProfile(aprsSelectedProfile,true))answer="OTA PROFILE ERROR";
     else {answer="OTA FAST IN 2S LEASE="+String(command.lease);switchFast=true;}
+    recentControl.remember(auth.counter,answer.c_str(),millis());
     // Transmit the application response on the CURRENT profile before any
     // switch. A failed transmit must never trigger the requested transition.
     if(relayExpected) {
         // Long enough for the relay to queue and repeat the whole frame.
         const uint32_t air=LoRa_Utils::otaTimeOnAirMs(packet.length()+3);
+        pendingReply={};
         pendingReply.active=true;pendingReply.switchFast=switchFast;pendingReply.returnNormal=returnNormal;
         pendingReply.lease=command.lease;pendingReply.deadline=millis()+2*air+3000;
         pendingReply.controller=controller;pendingReply.local=local;pendingReply.ackId=messageId;
@@ -971,15 +1011,14 @@ bool handleAprsControl(const String& packet) {
         Serial.printf("[RFOTA] Reply deferred until the relay repeat (at most %lums)\n",(unsigned long)(2*air+3000));
         return true;
     }
-    bool sent=sendText(answer);
-    if(sent && switchFast)profile.prepare(millis(),command.lease);
-    if(sent && returnNormal)cancel();
+    deferAnswer(controller,local,answer,envelope,messageId.isEmpty()?0:pauseAfterAck(controller,local,messageId),
+        switchFast,command.lease,returnNormal);
     return true;
 }
 void tick() {
-    if(pendingReply.active && int32_t(millis()-pendingReply.deadline)>=0)flushPendingReply("relay repeat not heard");
+    if(pendingReply.active && int32_t(millis()-pendingReply.deadline)>=0)flushPendingReply(pendingReply.paused?"relays have repeated the ack":"relay repeat not heard");
     if(watchdog)esp_task_wdt_reset();
-    if(pending && uint32_t(millis()-bootAt)>180000U)rollback();
+    if(pending && confirmWindow.expired(millis()))rollback();
     if(rebootAt && int32_t(millis()-rebootAt)>=0) {Serial.flush();ESP.restart();}
     auto rendezvousEvent=rendezvous.poll(millis());
     if(rendezvousEvent==Rendezvous::ENTER) {
@@ -1043,8 +1082,10 @@ void tick() {
     }
     if(armed && !serving && profile.mode==ProfileLease::NORMAL && !RF_ROUTE::onTransferProfile() &&
        reports.terminalDue(millis())) {
-        sendReport();
-        reports.sentFinal(millis());
+        const bool sent=sendReport();
+        // Let the relays pass the first report on before the second one.
+        if(RF_ROUTE::behindRelays())reports.repeatMs=ServeReports::REPEAT_MS+LoRa_Utils::otaTimeOnAirMs(100);
+        reports.sentFinal(millis(),sent);
     }
     if(bridgeWatch && uint32_t(millis()-bridgeLast)>7200000U)bridgeStop();
     if(bridgeOn && uint32_t(millis()-bridgeLast)>BRIDGE_IDLE_MS) {
@@ -1128,14 +1169,24 @@ bool handle(const uint8_t* f,size_t n) {
         uint32_t previous=p.getUInt("counter",0);
         if(offset<=previous || p.putUInt("counter",offset)!=sizeof(uint32_t)) {
             p.end();
-            traceHello(f,offset<=previous?"drop:counter":"error:counter-save");
+            traceHello(f,offset<=previous?"stale:counter":"error:counter-save");
+            // Signed answer with the highest counter: another computer, or
+            // one whose clock was ahead, used this station before.
+            // At most every 10 s, as anyone can replay an old frame.
+            static uint32_t answeredAt=0;
+            if(offset<=previous && (!answeredAt || uint32_t(millis()-answeredAt)>=10000U)) {
+                staleCounter=previous;reply(f,COUNTER);answeredAt=millis();
+            }
             return true;
         }
         p.end();esp_fill_random(nonce,8);memcpy(peer,f+19,8);helloCounter=offset;
-        armed=true;armedAt=lastPacket=millis();sessionManifestReady=false;reply(f,labota::OK);
+        armed=true;armedAt=lastPacket=millis();sessionManifestReady=false;
+        if(pending)confirmWindow.heard(armedAt);
+        reply(f,labota::OK);
         Serial.println("[RFOTA] Authenticated session armed");return true;
     }
     if(!armed||memcmp(f+5,nonce,8)||(!served && memcmp(peer,f+19,8)))return true;
+    if(pending && !served)confirmWindow.heard(millis());
     if(op==RENDEZVOUS || op==MAINTAIN || op==RELEASE) {
         Status result=ORDER;
         if(op==RENDEZVOUS && !pending && body==19 && offset==0 &&
@@ -1265,7 +1316,9 @@ bool handle(const uint8_t* f,size_t n) {
         const bool behind=RF_ROUTE::behindRelays();
         const bool report=body==65 && (behind?f[99]>1 && f[99]<=ServeReports::MAX_LISTEN_S:f[99]==1) &&
             (profile.mode==ProfileLease::FAST || (relayed && RF_ROUTE::onTransferProfile()));
-        if((body!=64 && !report) || (relayed && behind && !report) || offset)result=FORMAT;
+        // The same order again: only its answer was lost.
+        if(server.active() && body==servedOrderSize && !memcmp(servedOrder,f+35,body))result=labota::OK;
+        else if((body!=64 && !report) || (relayed && behind && !report) || offset)result=FORMAT;
         else if(server.active() || session.state!=IDLE || pages.state!=IDLE || depotPages.state!=IDLE ||
                 (RF_ROUTE::busy() && !relayed))result=labota::BUSY;
         else if(!openServed(f+55,size,get32(f+87)))result=VERIFY;
@@ -1277,7 +1330,7 @@ bool handle(const uint8_t* f,size_t n) {
             uint8_t self[8]{};memcpy(self,name.c_str(),std::min(size_t(8),size_t(name.length())));
             result=server.begin(self,f+35,f+43,size,get32(f+91),get32(f+95))?labota::OK:FORMAT;
             if(result==labota::OK) {
-                serving=true;
+                serving=true;servedOrderSize=body;memcpy(servedOrder,f+35,body);
                 reports.begin(report,millis(),server.position);
                 if(behind)reports.listenMs=uint32_t(f[99])*1000;
             }

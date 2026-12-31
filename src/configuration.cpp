@@ -21,6 +21,7 @@
 #include "configuration.h"
 #include "board_pinout.h"
 #include "display.h"
+#include "config_file_store.h"
 
 
 bool shouldSleepStop = true;
@@ -30,12 +31,6 @@ bool Configuration::writeFile() {
     Serial.println("Saving configuration...");
 
     JsonDocument data;
-    File configFile = SPIFFS.open("/igate_conf.json", "w");
-
-    if (!configFile) {
-        Serial.println("Error: Could not open config file for writing");
-        return false;
-    }
     try {
 
         if (wifiAPs[0].ssid != "") { // We don't want to save Auto AP empty SSID
@@ -192,12 +187,12 @@ bool Configuration::writeFile() {
 
         data["other"]["rememberStationTime"]        = rememberStationTime;
 
-        serializeJson(data, configFile);
-        configFile.close();
-        return true;
+        const bool saved = !data.overflowed() && CONFIG_FILE::replace(SPIFFS, measureJson(data),
+            [&](File& file) { return serializeJson(data, file); });
+        if (!saved) Serial.println("Error: configuration not saved, the previous one is kept");
+        return saved;
     } catch (...) {
         Serial.println("Error: Exception occurred while saving config");
-        configFile.close();
         return false;
     }
 }
@@ -628,6 +623,8 @@ void Configuration::setup() {
         }
     }
     Serial.println("SPIFFS Ready");
+
+    CONFIG_FILE::recover(SPIFFS);
 
     if (!SPIFFS.exists("/igate_conf.json")) {
         Serial.println("Config not found, creating default...");

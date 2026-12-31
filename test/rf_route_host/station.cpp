@@ -37,6 +37,8 @@ Station* NAME(station_,STATION)() {
         Config.callsign=self;RF_ROUTE::replaceNetworkKey("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
         return RF_ROUTE::setRadioTarget("CTRL",via);
     };
+    me.off=[](bool fails) {Preferences::clearFails=fails;auto e=RF_ROUTE::clearRadioRoute();Preferences::clearFails=false;return e;};
+    me.describe=RF_ROUTE::describeRoute;
     me.send=[](const uint8_t* f,size_t n) {LoRa_Utils::sendOtaFrame(f,n);};
     return &me;
 }

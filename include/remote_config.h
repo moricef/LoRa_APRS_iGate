@@ -46,6 +46,7 @@ namespace REMOTE_CONFIG {
     void setupRollback();               // at boot, after Config.setup()
     bool linkConfirmationPending();
     bool beforeCommit();                // false: previous file not kept, do not save
+    void commitFailed();                // the file was not written: forget what beforeCommit() kept
     std::string confirm();              // CFG=CONFIRM
     void loopRollback();
     void restorePrevious();             // unconfirmed change: previous file back and restart

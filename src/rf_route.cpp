@@ -1,3 +1,4 @@
+#include "config_file_store.h"
 #include "rf_route.h"
 #include "remote_auth.h"
 #ifdef ENABLE_RF_ROUTE
@@ -111,6 +112,7 @@ bool saveKey(uint8_t mode,const char* src,const char* dst,const char* relay,cons
     if(!after)after=dst;
     if(!validName(before)||!validName(after))return false;
     Preferences p;if(!p.begin("ota-route",false))return false;
+    p.remove("role"); // written last: a power cut leaves no role rather than a mixed route
     bool ok=p.putString("controller",src)==strlen(src) && p.putString("target",dst)==strlen(dst) &&
         p.putString("via",relay)==strlen(relay) && p.putString("prev",before)==strlen(before) &&
         p.putString("next",after)==strlen(after) && p.putBytes("key",k,32)==32 && p.putUChar("role",mode)==1;
@@ -142,8 +144,7 @@ bool authenticated(AsyncWebServerRequest* r) {
 }
 namespace RF_ROUTE {
 void recoverConfiguration() {
-    if(SPIFFS.begin(false) && !SPIFFS.exists("/igate_conf.json") && SPIFFS.exists("/igate_conf.ota-previous"))
-        SPIFFS.rename("/igate_conf.ota-previous","/igate_conf.json");
+    if(SPIFFS.begin(false))CONFIG_FILE::recover(SPIFFS);
 }
 void begin() {
     bootId=esp_random();
@@ -225,7 +226,8 @@ const char* setRadioRoute(uint8_t mode,const char* src,const char* peer,const ch
     if(busy()||RF_OTA::busy())return "OTA BUSY";
     if(mode==ROLE_OFF) {
         Preferences p;if(!p.begin("ota-route",false))return "OTA ROUTE STORAGE ERROR";
-        p.clear();p.end();
+        const bool cleared=p.clear() && p.getUChar("role",ROLE_OFF)==ROLE_OFF;p.end();
+        if(!cleared)return "OTA ROUTE STORAGE ERROR"; // the role would come back at the next boot
         role=ROLE_OFF;memset(key,0,sizeof key);controller[0]=target[0]=via[0]=previousHop[0]=nextHop[0]=0;
         Serial.println("[RFROUTE] route cleared by RF");return nullptr;
     }

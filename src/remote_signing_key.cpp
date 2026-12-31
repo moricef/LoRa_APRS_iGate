@@ -10,6 +10,10 @@ namespace REMOTE_SIGNING_KEY {
         long          pendingId   = 0;
         String        pendingPart;
         unsigned long pendingAt   = 0;
+        // Last key saved, to answer a repeated part B.
+        unsigned      savedSlot   = 0;
+        long          savedId     = 0;
+        String        savedPart, savedFingerprint;
 
         String slotText(unsigned slot) {
             if (OTA_SIGNING::slotState(slot) == OTA_SIGNING::Slot::Unreadable) return String(slot + 1) + "=ERR";
@@ -77,13 +81,20 @@ namespace REMOTE_SIGNING_KEY {
         if (pendingPart == "" || pendingSlot != slot || pendingId != id ||
             millis() - pendingAt > kPartTimeoutMs) {
             pendingPart = "";
+            // Part B again: its key was saved, only the answer was lost.
+            if (part == savedPart && slot == savedSlot && id == savedId && OTA_SIGNING::fingerprint(slot) == savedFingerprint)
+                return "KEY SAVED " + slotArg + " " + String(id) + " " + savedFingerprint;
             return "KEY SEND PART A FIRST";
         }
         const String publicKey = pendingPart + part;
         pendingPart = "";
         const char* error = OTA_SIGNING::setKey(slot, uint8_t(id), publicKey);
         if (error) return "KEY ERROR " + String(error).substring(0, 40);
-        return "KEY SAVED " + slotArg + " " + String(id) + " " + OTA_SIGNING::fingerprint(slot);
+        savedPart        = part;
+        savedSlot        = slot;
+        savedId          = id;
+        savedFingerprint = OTA_SIGNING::fingerprint(slot);
+        return "KEY SAVED " + slotArg + " " + String(id) + " " + savedFingerprint;
     }
 
 }

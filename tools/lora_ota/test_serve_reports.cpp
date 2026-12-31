@@ -37,5 +37,16 @@ int main() {
     assert(!reports.terminalDue(130000));
     reports.begin(false,130000,0);
     assert(!reports.terminalDue(230000));
+    // A final report that did not leave is sent again, and not counted.
+    reports.begin(true,0,0);
+    reports.sentFinal(1000,false);
+    assert(!reports.terminalDue(1499) && reports.terminalDue(1500));
+    reports.sentFinal(1500,false);reports.sentFinal(4000,true);
+    assert(!reports.terminalDue(5499) && reports.terminalDue(5500));
+    reports.sentFinal(8000,true);
+    assert(!reports.terminalDue(60000));
+    reports.begin(true,0,0);
+    reports.sentFinal(1000,false);reports.sentFinal(46000,false); // given up
+    assert(!reports.terminalDue(90000));
     puts("serve reports: OK");
 }

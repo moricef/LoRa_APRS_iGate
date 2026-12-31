@@ -44,3 +44,5 @@ installer/*.bin
 /test/gps_fix_host/gps_fix_test
 /test/fan_control_host/fan_control_test
 /test/freq_cal_host/freq_cal_test
+/test/exchange_host/exchange_test
+/test/exchange_host/commands_test

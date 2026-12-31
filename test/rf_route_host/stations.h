@@ -13,5 +13,7 @@ struct Station {
     std::function<bool(const uint8_t*,const uint8_t*)> serves;
     std::function<const char*(const char*,const char*,const char*,const char*)> relay;
     std::function<const char*(const char*,const char*)> target;
+    std::function<const char*(bool)> off; // argument: the settings cannot be erased
+    std::function<void(char*,size_t)> describe;
 };
 Station* station_R1();Station* station_R2();Station* station_T();
