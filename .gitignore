@@ -46,3 +46,4 @@ installer/*.bin
 /test/freq_cal_host/freq_cal_test
 /test/exchange_host/exchange_test
 /test/exchange_host/commands_test
+/test/ota_power_host/ota_power_test

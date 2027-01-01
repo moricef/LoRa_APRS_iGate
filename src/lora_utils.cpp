@@ -19,6 +19,7 @@
 #include <APRSPacketLib.h>
 #include <RadioLib.h>
 #include <vector>
+#include "ota_power.h"
 #include "configuration.h"
 #include "network_manager.h"
 #include "aprs_is_utils.h"
@@ -924,9 +925,6 @@ namespace LoRa_Utils {
     static bool otaRendezvous=false,otaInnerFast=false,otaProfileKnown=true;
     static labota::RadioProfile otaRendezvousProfile,otaAppliedProfile;
     bool otaProfileSupported(const labota::RadioProfile& p) {
-#ifdef RADIO_MAX_POWER
-        if(p.power>RADIO_MAX_POWER)return false;
-#endif
 #if defined(HAS_SX1278)
         return p.valid(labota::RadioChip::SX1278);
 #elif defined(HAS_SX1276)
@@ -976,6 +974,9 @@ namespace LoRa_Utils {
             if(!readOtaProfile(current))return false;
             next.power=current.power; // legacy fast requests did not change TX power
         }
+#ifdef HAS_1W_LORA
+        next.power=OTA_POWER::applied(next.power,otaNormalProfile().power,true);
+#endif
         bool ok=applyOtaProfile(next,true);
         operationDone=false;transmitFlag=false;
         ok=(radio.startReceive()==RADIOLIB_ERR_NONE) && ok;
