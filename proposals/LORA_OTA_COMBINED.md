@@ -1,6 +1,6 @@
 ---
 title: "Firmware updates over LoRa — a combined approach"
-subtitle: "Proposal of 7 November 2026, status updated 26 December 2026 (OTA2.6 published, with delta updates)"
+subtitle: "Proposal of 7 November 2026, status updated 30 December 2026 (OTA2.13 published)"
 lang: en
 geometry: margin=2cm
 ---
@@ -20,18 +20,27 @@ OTA2.6, also installs a signed patch created and sent by Graywolf. Tests,
 reported in French: a
 [Heltec V3.2 directly](../tests/2026-12-25/DELTA_APPLICATION_fr.md) and a
 [TTGO with table P2 through a relay](../tests/2026-12-25/DELTA_RELAIS_fr.md).
-Campaigns run by Graywolf and the shared transfer of one image are in the
-development versions of 26 December.
+Campaigns run by Graywolf and the shared transfer of one image have been
+published since OTA2.8. The current version is [OTA2.13](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.13-20261230).
+
+**Main limit.** In the published versions, a station can serve an image only if
+the controller and the target also hear each other directly. A target out of the
+controller's range needs the relayed transfer, where the controller sends the
+whole image. Serving through one or more relays, campaigns that go on station by station,
+compressed pages sent by Graywolf and the refusal of older versions are written
+on development branches (OTA2.14), [verified over radio on the bench](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md)
+through one relay and two. They are not published.
 
 P2 stays experimental. The current radio update mechanism cannot change the
 partition table, so sites will keep their installed layout until the next
 local reflash.
 
-## Implemented by 26 December 2026
+## Implemented by 30 December 2026
 
 - **Served updates.** Graywolf's **Served by** option lets the operator select
-  a station to serve its running image to a direct neighbour of the same
-  board variant. The operator chooses each hop.
+  a station to serve its running image, or an image from its depot, to a direct
+  neighbour. The operator chooses each hop. The controller and the target must
+  also hear each other.
 - **Image depot.** Supported 8 MB boards use the upper 4 MiB of flash with
   the current partition table. They can store and serve an image for a
   different board model without installing it. A bench trial on 13 December
@@ -87,9 +96,13 @@ local reflash.
   pre-release `rxt-74212ff9`. See the
   [results](../tests/2026-12-26/DELTA_CHAINE_fr.md) (in French).
 
-Served transfers currently require a direct RF link between the serving
-station and the target. The original controller-to-target transfer still
-supports a relay. The 4 MB TTGO has no image depot with the current layout.
+Served transfers require two direct RF links to the target: one from the serving
+station, and one from the controller, which itself sends the signed commands, the
+activation and the confirmation. In the published versions, Graywolf
+refuses **Served by** when a relay is set, and a station busy relaying refuses to
+serve. The original
+controller-to-target transfer supports a relay, but does not use that relay's
+image depot. The 4 MB TTGO has no image depot with the current layout.
 Its microSD slot remains an option to investigate.
 
 ## Earlier bench results for relayed transfers
@@ -106,6 +119,12 @@ Bench, TTGO LoRa32 V2.1 with SX1278, controller → one relay → target, same s
 | Image installed locally (web page or USB) accepted at boot; radio-activated images still wait for the radio confirmation | Validated on the relay board |
 | Compressed pages: each 4 KB page deflated on its own, decoded on the target before writing | 64 KB sample through the relay, decoded SHA-256 verified on the target; full image 27% smaller (1,298,854 instead of 1,778,688 bytes) |
 
+In the published versions, Graywolf does not send compressed pages: it sends the
+complete image uncompressed, or a patch. The development branch sends them; the
+four OTA2.13 images then shrink to about 74% of their size. A depot can also keep
+them compressed and serve them as such:
+[validated by radio on the bench](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md) with OTA2.15.
+
 This bench series left compressed-image activation, ESP32-S3 / SX1262 relayed
 transfers, multiple relays, range and operation on a busy APRS channel untested.
 
@@ -113,10 +132,10 @@ transfers, multiple relays, range and operation on a busy APRS channel untested.
 
 | Layer | Proposal | Status |
 |---|---|---|
-| Transport to one station | The page transfer above | Tested on the bench |
-| Payload | Delta (detools/bsdiff, then xz with an 8 KB dictionary) for the application; codec and model sent whole; compressed pages as the fallback for a complete image | Delta sizes measured on real builds; not run on a board |
+| Transport to one station | The page transfer above | Tested on the bench and on a network in service |
+| Payload | Delta (detools/bsdiff, then xz with an 8 KB dictionary) for the application; codec and model sent whole; compressed pages as the fallback for a complete image | Delta installed over radio on a Heltec V3.2 and a TTGO with table P2; separate codec and model not implemented; compressed pages decoded by the firmware, sent by Graywolf on the development branch only |
 | Firmware layout | Application, model and codec in separate partitions, each with an A and a B copy | To be agreed |
-| Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | Signed manifest (Ed25519, two station key slots, local key changes only) validated on the bench; key renewal over radio and refusal of older versions remain open |
+| Authorisation | Packages signed by the operator; profile switches requested only by authorised distributors | Signed manifest (Ed25519, two station key slots) validated on the bench; keys replaceable over radio with `KEY=` since OTA2.4; refusal of older versions on the development branch only |
 | Several stations at once | Broadcast with parity repair, beside the acknowledged transfer | Tested on the bench with two stations |
 
 ### Measured patch sizes
@@ -147,7 +166,7 @@ complete image has to be sent.
 
 ## Two ways to run a campaign
 
-**Piloted.** Available for direct neighbours. The operator updates a first
+**Piloted.** Available if the controller also hears each target directly. The operator updates a first
 digipeater, then tells it to serve a station it hears well. In the 14 December
 development builds, the serving station briefly returns to the normal profile
 at a page boundary about once a minute. It reports committed bytes and
@@ -166,8 +185,9 @@ Image transfer through verification took 26 min 27 s compared with 22 min
 52 s on 13 December using the same profiles. The later run included 121
 retransmitted blocks. These runs cannot isolate the cost of reporting.
 
-**From Graywolf.** Available in the development versions of 26 December (see
-above). Each station uses the transfer profile of its own settings.
+**From Graywolf.** Available since version `rxt-638f9df8` (see above). The consent
+of each station is a checkbox in its OTA settings in Graywolf, not a setting of
+the station itself. Each station uses the transfer profile of its own settings.
 
 **On an iGate alone (idea, outside the current work).** An iGate fed by MQTT or Wi-Fi receives a signed package and a
 campaign: stations, time windows, and SNR thresholds taken from RXT tuples and
@@ -213,8 +233,8 @@ and then served by B to several neighbours, it also saves airtime.
 
 **Two uses, two methods.** Spreading a new release: each confirmed station
 becomes a source for its direct neighbours, step by step as the operator
-decides. B can serve only the image it runs, so only to stations of the same
-board variant, and only until it is updated again. Sending a special image to
+decides. B can serve the image it runs or, on an 8 MB board, an image from its depot.
+In the published versions, this spreading stops at the stations the controller hears directly. Sending a special image to
 one station out of the controller's range: the existing relayed transfer.
 
 **Image depot.** A relay could also keep an image it does not run, for another
@@ -231,8 +251,9 @@ unused. The Heltec V3.2 (ESP32-S3FN8) also has 8 MB. Only the TTGO has 4 MB.
 **Rights.** Serving the bytes and authorising an update stay separate, as in
 "Two separate rights": the controller authorises one target and one image
 (SHA-256), the serving station only provides data, and activation on the target
-is still signed by the controller. When the target is out of the controller's
-range, those signed commands go through the relay, as today. Checking the
+is still signed by the controller. In a relayed transfer, those signed commands go through the relay. For an image
+served by a station this exists only on the development branch: in the published
+versions, the target must be within the controller's direct range. Checking the
 SHA-256 alone does not authorise anything.
 
 **Delta sizes on the published OTA2.3 builds (TTGO, xdelta3 -9).** These are
@@ -263,22 +284,33 @@ On 13 December, after a USB install on a Heltec V3.2, Graywolf received an
 authenticated `HELLO` reply over LoRa. Its SHA-256 matched both the application
 file and the image read back over USB. The check sent no firmware.
 
+## Field feedback, 29 and 30 December 2026
+
+Jon N7UV updated three QRP Labs stations of his network to OTA2.11 by radio:
+SOMTNP and WHTANK directly, then MINGMT through SOMTNP, with a Heltec V3.2
+controller. He also stored an image in the SOMTNP depot in 17.9 minutes.
+
+He then wanted SOMTNP to serve that image to MINGMT. MINGMT does not hear his
+controller, and the published version does not handle this case. The update therefore used the
+relayed transfer: the controller sent the whole image again, without using the
+depot.
+
 ## Remaining work, in the proposed order
 
-1. Test the patch on a QRP Labs board and in the field.
+1. Publish the whole, compressed image depot included. Try serving
+   through a relay between sites that do not hear each other directly.
+2. Test the patch on a QRP Labs board and in the field.
    Decide on P2 for the TTGO: storing a patch there requires it, and its
    application slot is smaller. On 8 MB boards the patch goes into the image
    depot, without P2.
-2. Measure report delivery and APRS availability on other profiles and
+3. Measure report delivery and APRS availability on other profiles and
    under field conditions.
-3. Try the shared transfer with three or four stations and in the field.
-4. Choose the SF of a campaign from the SNR of RXT tuples.
+4. Try the shared transfer with three or four stations and in the field.
+5. Choose the SF of a campaign from the SNR of RXT tuples.
 
 ## Open points
 
 - Final partition sizes, model limit and the codec module interface.
-- Whether to refuse images older than the running one. Key renewal over
-  radio is available with `KEY=` (see above).
 - Cost of the initial 60-second report interval on different radio profiles.
 - SNR thresholds for choosing SF7, SF9 or SF10.
-- Field trials: accessible sites first, never a site that will be out of reach.
+- Next field trials: accessible sites first, never a site that will be out of reach.

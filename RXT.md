@@ -72,6 +72,12 @@ TTH covers the interval from completion of reception to completion of the
 relay transmission. It therefore includes time spent in the output queue,
 CAD/DIFS/backoff waiting and the transmitted packet's time on air.
 
+The frequency offset is the receiver frequency minus the transmitter frequency: a
+positive value means that the transmitter is **below** the receiver. Neither side is a
+reference, so the value alone does not tell which one is off. This was measured on an
+SX1262 and holds between an SX1262 and an SX1278, see the
+[test report (in French)](tests/2026-12-29/ETALONNAGE_FREQUENCE_fr.md).
+
 The fingerprint is the 32-bit FNV-1a hash of the callsign in upper case,
 without `*`, SSID included (the tactical callsign when one is configured),
 taken modulo 89 plus 33. Test vectors are listed in `docs/archives/proposals/RXT_V2.md`.

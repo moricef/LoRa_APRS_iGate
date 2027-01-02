@@ -1,45 +1,43 @@
-# Mettre à jour une station par LoRa
+# Première mise à jour par LoRa, en une page
 
-[English](LORA_OTA_OPERATOR.md) · [PDF français](LORA_OTA_OPERATOR_fr.pdf)
+[English](LORA_OTA_OPERATOR.md) · [PDF français](LORA_OTA_OPERATOR_fr.pdf) · Manuel complet : [guide OTA radio de Graywolf](https://github.com/moricef/graywolf/blob/feature/rf-test/docs/handbook/Graywolf_radio_OTA_fr.pdf)
 
-> **Cette fenêtre prototype est remplacée par Graywolf**, qui signe les images
-> et gère la mise à jour servie et le dépôt d’images : voir son
-> [guide OTA radio](https://github.com/moricef/graywolf/blob/7cac73b8/docs/handbook/Graywolf_radio_OTA_fr.pdf). La fenêtre ci-dessous n’envoie pas de
-> manifeste signé ; une station qui exige des images signées la refuse.
+Cette page concerne une station reçue directement par la carte USB, sans relais.
 
-![Fenêtre utilisateur, exemple sans liaison radio](presentations/2026-11-02/operator-fr.png){width=85%}
+## Avant de commencer
 
-## Usage courant
+1. La carte USB et la station ont déjà un firmware OTA (4.0.2RXT-OTA2.2 ou plus récent).
+2. Une commande signée vers la station fonctionne dans Graywolf. Sinon, voir [Commander un iGate](https://github.com/moricef/graywolf/blob/feature/rf-test/docs/handbook/Graywolf_commandes_authentifiees_fr.pdf).
+3. Le mode éco est désactivé. Sinon, envoyer `EM=OFF` et attendre le redémarrage.
+4. Télécharger le fichier de la carte de la station dans les [versions publiées](https://github.com/moricef/LoRa_APRS_iGate/releases) : celui qui finit par `-app.bin`, jamais `-full.bin`.
 
-1. Brancher le pont radio USB et ouvrir **LoRa Firmware Update**.
-2. Sélectionner la **station enregistrée** et le **fichier firmware**.
-3. Cliquer sur **Mettre à jour**.
+## Réglages, une fois par station
 
-L’application utilise les réglages enregistrés. Elle envoie le fichier,
-vérifie sa réception, démarre le nouveau firmware et confirme son fonctionnement
-radio. La réussite est affichée après confirmation du démarrage.
+Ouvrir la conversation de la station dans **Messages**, puis ⚡, **Update firmware over LoRa**, **View / edit radio settings**.
 
-## Une seule fois par station
+| Réglage | Valeur |
+|---|---|
+| Target board | Le modèle exact de la carte de la station |
+| Controller USB port | La carte branchée à cet ordinateur |
+| Relay | Vide |
+| Service profile | La fréquence et les réglages APRS habituels de la station |
+| Temporary transfer profile | Une fréquence libre à l'écart du canal APRS, autorisée par votre licence ; BW500, SF7, CR4/5 pour commencer |
 
-Cliquer sur **Ajouter une station**. Saisir son nom, l’indicatif du contrôleur,
-le **Callsign-SSID** de la station et sa clé existante. Choisir les profils radio
-habituel et temporaire. Si nécessaire, renseigner le relais et la clé commune
-de la route. Cliquer sur **Enregistrer**.
+Le SF5 est plus rapide, mais il demande une liaison forte et des radios SX126x des deux côtés ; une carte TTGO ne l'accepte pas. Cliquer sur **Save OTA settings**.
 
-Ces valeurs doivent correspondre à celles déjà installées sur les appareils.
-Le pont, la cible et le relais éventuel doivent avoir les firmwares compatibles.
-L’interface ne réalise pas leur installation initiale ni leur provisionnement.
-Les clés sont masquées ; les compteurs et journaux sont gérés automatiquement.
+## Mise à jour
 
-## Interruption
+1. Choisir le fichier `-app.bin` et saisir la version qu'il annoncera, par exemple `4.0.2RXT-OTA2.11`.
+2. Si Graywolf affiche **Send unsigned**, cocher cette case tant que la station n'a pas votre clé de signature.
+3. Cliquer sur **Check preparation** et attendre *Route checked; no firmware transferred*.
+4. Cliquer sur **Update firmware**. Laisser Graywolf et la carte USB allumés. La mise à jour est finie quand la fenêtre indique que la nouvelle version est confirmée et vérifiée, pas à 100 %.
 
-**Mettre en pause** conserve les pages reçues durablement. Attendre le retour
-au profil radio habituel, au plus une minute, puis relancer avec le **même
-firmware**. Pendant l’activation et la confirmation, laisser l’opération finir.
-Le dossier du transfert contient les détails en cas d’échec.
+## Si l'envoi s'arrête
 
-**État du prototype :** interface EN/FR et moteur raccordés ; essais sur
-ordinateur avec moteur simulé, sans carte. Matériel actuellement pris en
-charge par ce client : TTGO LoRa32 V2.1 / SX1278. La distribution Windows
-sans installation de Python reste à produire et tester. Le lanceur source
-`LoRaFirmwareUpdate.pyw` nécessite Python, Tkinter et PySerial installés.
+Rien n'est perdu : la station garde ce qu'elle a reçu et fonctionne toujours avec son ancien firmware. Attendre 65 secondes, choisir **le même fichier**, laisser **Discard** décoché et relancer. Si la liaison se coupe souvent, augmenter le SF du profil de transfert ou changer sa fréquence.
+
+En cas de nouvel échec, transmettre le fichier `transfer.jsonl` de la tentative, et lui seul.
+
+## Ensuite : la clé de signature (facultative)
+
+Elle permet à une station de refuser toute image que vous n'avez pas signée. La créer une seule fois dans Graywolf (**Operator signing key**) et exporter sa sauvegarde. Puis, pour chaque station en OTA2.4 ou plus récent : ⚡, **Remote settings**, **Install signing key**. L'empreinte doit être la même des deux côtés. Il n'y a jamais besoin de saisir la clé.

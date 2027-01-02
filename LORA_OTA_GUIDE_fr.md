@@ -190,10 +190,10 @@ PY
 
 Le firmware de la pré-version `fw-ota2.3-20261215` ou plus récent vérifie les
 images signées avec la clé Ed25519 de l’opérateur. Les clés s’installent en
-local, ou par LoRa avec le firmware de la branche `experiment/lora-ota` à
-partir du commit `c1e340c` (voir la section 10, *Réglages et clés par LoRa*) :
+local, ou par LoRa avec le firmware 4.0.2RXT-OTA2.4
+ou plus récent (voir la section 10, *Réglages et clés par LoRa*) :
 
-- **WebUI**, *Radio update signing keys* : saisir l’identifiant de clé et la
+- **WebUI**, *Operator signing keys (radio updates)* (*Radio update signing keys* jusqu’à l’OTA2.10) : saisir l’identifiant de clé et la
   clé publique de 43 caractères copiée avec **Copy public key** dans
   Graywolf, puis **Save key**. Vérifier que l’empreinte affichée est celle
   qu’affiche Graywolf. Deux emplacements permettent un changement de clé.
@@ -487,7 +487,7 @@ de transfert. Ne pas précéder son lancement d’une bascule FAST manuelle.
 
 ### Réglages et clés par LoRa
 
-À partir du commit `c1e340c` de `experiment/lora-ota`, la station accepte deux
+À partir du firmware 4.0.2RXT-OTA2.4, la station accepte deux
 familles de commandes de plus. Elles doivent être signées et reçues par LoRa :
 une commande non signée, ou arrivée par APRS-IS, reçoit `AUTH REQUIRED`.
 Dans Graywolf, la partie **Remote settings** du volet ⚡ de la conversation
@@ -511,7 +511,9 @@ ou `beacon.comment`, sans tenir compte de la casse. La partie après le dernier
 point suffit quand elle ne désigne qu’un réglage (`TXFORMAT`). La station
 accepte 80 réglages, chacun avec son type et ses bornes ; elle répond
 `CFG UNKNOWN`, `CFG RANGE`, `CFG VALUE`, `CFG LENGTH` ou `CFG SYNTAX` en cas
-d’erreur. Les textes gardent leur casse et leurs espaces. Pour un texte long,
+d’erreur. Une fréquence hors de la plage de la puce radio est refusée par
+`CFG RANGE`. Un réglage de batterie qui mettrait la station en veille à la
+tension mesurée est refusé par `CFG REFUSED, STATION WOULD SLEEP`. Les textes gardent leur casse et leurs espaces. Pour un texte long,
 la réponse donne sa longueur et son empreinte FNV-1a au lieu de la valeur.
 
 Restent inaccessibles par LoRa : les mots de passe et identifiants (passcode

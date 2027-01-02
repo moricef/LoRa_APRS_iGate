@@ -5,6 +5,24 @@ adresses publiques. Les essais datés, propositions en cours, présentations
 et archives sont classés séparément. Les anciens chemins publics des
 documents déplacés contiennent un lien vers leur nouvel emplacement.
 
+## Essais expérimentaux LACF
+
+- 26 décembre 2026 — [Tables LACF réduites et réunion avec l’OTA2.9, contrôles sur ordinateur et essai radio](tests/2026-12-26/LACF_TABLES_REDUITES_fr.md).
+
+- 15 décembre 2026 — [LACF 3.0.0-dev.2, deux relais, durées en SF12, interfaces de l’iGate et T-Deck physique](tests/2026-12-15/LACF_3_RF_fr.md) · [English](tests/2026-12-15/LACF_3_RF.md).
+
+- 14 décembre 2026 — [LACF 3.0.0-dev.2, contrôles sur ordinateur et compilation](tests/2026-12-14/LACF_3_DEV2_fr.md).
+
+- 3 novembre 2026 — LACF 2.0.0 :
+  [Français](tests/2026-11-03/LACF_V2_RF_20261103_fr.md)
+  · [PDF](tests/2026-11-03/LACF_V2_RF_20261103_fr.pdf)
+  · [English](tests/2026-11-03/LACF_V2_RF_20261103_en.md)
+  · [PDF](tests/2026-11-03/LACF_V2_RF_20261103_en.pdf).
+
+Ces comptes rendus décrivent des builds de laboratoire ; ils ne remplacent
+pas la spécification du format et ne correspondent pas aux firmwares
+publiés par le flasher.
+
 ## Références techniques
 
 | Sujet | Document | Statut |
@@ -16,7 +34,7 @@ documents déplacés contiennent un lien vers leur nouvel emplacement.
 | Doublons APRS-IS et aprs.fi | [Note de référence](APRS_IS_DUPLICATE_HANDLING_fr.md) | Règles à relire avant toute analyse de doublons |
 | Référence APRS-IS | [Markdown](APRS_IS_REFERENCE.md) · [PDF](APRS_IS_REFERENCE.pdf) | Référence complémentaire |
 | Authentification distante | [Français](REMOTE_CONTROL_AUTH_DRAFT_FR.md) · [English](REMOTE_CONTROL_AUTH_DRAFT.md) | Protocole, commandes RXT signées, sauvegarde ; correction OTA du 8 décembre : commandes sans digi et date de build par radio ; guide opérateur Graywolf distinct |
-| Interface utilisateur OTA | [PDF français](LORA_OTA_OPERATOR_fr.pdf) · [English PDF](LORA_OTA_OPERATOR.pdf) · Sources : [FR](LORA_OTA_OPERATOR_fr.md) / [EN](LORA_OTA_OPERATOR.md) | Prototype graphique : stations enregistrées, choix du firmware, progression ; tests simulés uniquement |
+| Première mise à jour par LoRa | [PDF français](LORA_OTA_OPERATOR_fr.pdf) · [English PDF](LORA_OTA_OPERATOR.pdf) · Sources : [FR](LORA_OTA_OPERATOR_fr.md) / [EN](LORA_OTA_OPERATOR.md) | Une page pour débuter dans Graywolf : réglages, envoi, reprise, clé de signature |
 | Flasher une cible par LoRa | [PDF français](LORA_OTA_GUIDE_fr.pdf) · [English PDF](LORA_OTA_GUIDE.pdf) · Sources : [FR](LORA_OTA_GUIDE_fr.md) / [EN](LORA_OTA_GUIDE.md) | Firmware iGate OTA unifié configurable comme contrôleur, relais ou cible ; transfert complet direct ou relayé, vérification et reprise |
 
 ## Propositions en discussion
@@ -101,8 +119,18 @@ spécification actuelle.
 | 25 décembre 2026 | [Correctif installé à travers un relais](tests/2026-12-25/DELTA_RELAIS_fr.md) · TTGO en table P2, redémarrage du relais puis de la station, retour arrière et confirmation |
 | 25 décembre 2026 | [OTA2.6 installée par correctif depuis Graywolf](tests/2026-12-25/DELTA_FENETRE_OTA26_fr.md) · Heltec en liaison directe et TTGO en table P2 par un relais |
 | 25 décembre 2026 | [Mise à jour LoRa d’une Heltec V3.2](tests/2026-12-25/OTA_HELTEC_fr.md) · Image signée en liaison directe, retour arrière automatique, réactivation et confirmation par radio |
+| 26 décembre 2026 | [Essai radio par rafales commandé à distance](tests/2026-12-26/ESSAI_RF_RAFALES_fr.md) · arrêt automatique et sur ordre, service suspendu, redémarrage |
 | 26 décembre 2026 | [Une image envoyée une seule fois à deux stations](tests/2026-12-26/DIFFUSION_GROUPE_fr.md) · réparation par parité, puis fin de mise à jour station par station |
 | 26 décembre 2026 | [Correctif installé à travers deux relais](tests/2026-12-26/DELTA_CHAINE_fr.md) · TTGO en table P2, réponses perdues, retours automatiques, puis installation confirmée |
+| 28 décembre 2026 | [Essai radio par rafales : durées, silences courts et autre réglage radio](tests/2026-12-28/ESSAI_RF_REGLAGES_fr.md) · fréquence, largeur et SF au choix, retour au réglage habituel |
+| 29 décembre 2026 | [Heure GPS et position émise par un iGate](tests/2026-12-29/HEURE_ET_POSITION_GPS_fr.md) · horloge calée sur le PPS, lecture continue du récepteur |
+| 29 décembre 2026 | [Erreur de fréquence des stations et sens du FO](tests/2026-12-29/ETALONNAGE_FREQUENCE_fr.md) · T-Beam 1W étalonné par le PPS, puis quatre stations par leur FO |
+| 29 décembre 2026 | [Réponses de page perdues en liaison directe](tests/2026-12-29/REPONSES_PERDUES_DIRECT_fr.md) · 11 % des réponses masquées, aucune perte de liaison, installation confirmée |
+| 30 décembre 2026 | [OTA2.13 : une seule version avec LACF](tests/2026-12-30/OTA2.13_LACF_UNIFIE_fr.md) · réception et émission LACF, T-Beam 1W compris |
+| 30 décembre 2026 | [OTA2.14 : service à travers un puis deux relais](tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md) · campagne de proche en proche, pages compressées, version plus ancienne refusée |
+| 31 décembre 2026 | [Retrait des relais d’une ancienne route](tests/2026-12-31/RETRAIT_ANCIENS_RELAIS_fr.md) · F4MLV-17 perd son rôle quand la route de BALEST change |
+| 31 décembre 2026 | [OTA2.16 : image compressée à travers deux relais](tests/2026-12-31/SERVICE_COMPRESSE_DEUX_RELAIS_OTA2.16_fr.md) · demande d’inventaire du dépôt transmise par les relais |
+| 2 janvier 2027 | [OTA2.14 publiée : mise à jour directe, puis à travers deux relais](tests/2027-01-02/OTA2.14_DEUX_RELAIS_fr.md) · coupure d’alimentation de la cible, retour arrière et reprise sans renvoi |
 
 Les captures, bancs, binaires et sauvegardes restent dans `logs/`, ignoré
 par Git. Les journaux de l’essai Bluetooth sur carte du 26 octobre sont dans

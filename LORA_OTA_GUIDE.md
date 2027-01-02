@@ -180,10 +180,10 @@ PY
 
 Firmware from pre-release `fw-ota2.3-20261215` or later checks images signed
 with the operator's Ed25519 key. Keys are installed locally, or over LoRa
-with firmware from the `experiment/lora-ota` branch from commit `c1e340c` on
+with firmware 4.0.2RXT-OTA2.4 or later
 (see section 10, *Settings and keys over LoRa*):
 
-- **WebUI**, *Radio update signing keys*: enter the key id and the
+- **WebUI**, *Operator signing keys (radio updates)* (*Radio update signing keys* up to OTA2.10): enter the key id and the
   43-character public key copied with **Copy public key** in Graywolf, then
   **Save key**. Check that the fingerprint shown matches the one Graywolf
   shows. Two slots allow a key change.
@@ -468,7 +468,7 @@ launching it.
 
 ### Settings and keys over LoRa
 
-From commit `c1e340c` of `experiment/lora-ota`, the station accepts two more
+From firmware 4.0.2RXT-OTA2.4 on, the station accepts two more
 families of commands. They must be signed and received over LoRa: an
 unsigned command, or one received from APRS-IS, gets `AUTH REQUIRED`. In
 Graywolf, the **Remote settings** part of the conversation's ⚡ drawer sends
@@ -491,7 +491,10 @@ them without typing them.
 `beacon.comment`, case ignored. The part after the last dot is enough when
 only one setting has it (`TXFORMAT`). The station accepts 80 settings, each
 with its type and range; it answers `CFG UNKNOWN`, `CFG RANGE`, `CFG VALUE`,
-`CFG LENGTH` or `CFG SYNTAX` on an error. Text keeps its case and spaces.
+`CFG LENGTH` or `CFG SYNTAX` on an error. A frequency outside the range of
+the radio chip is refused with `CFG RANGE`. A battery setting that would put
+the station to sleep at the measured voltage is refused with
+`CFG REFUSED, STATION WOULD SLEEP`. Text keeps its case and spaces.
 For a long text, the answer gives its length and FNV-1a fingerprint instead
 of the value.
 

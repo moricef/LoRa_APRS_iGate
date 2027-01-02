@@ -1,6 +1,6 @@
 ---
 title: "Mises à jour du firmware par LoRa : une approche combinée"
-subtitle: "Proposition du 7 novembre 2026, état au 26 décembre 2026 (OTA2.6 publiée, avec mise à jour différentielle)"
+subtitle: "Proposition du 7 novembre 2026, état au 30 décembre 2026 (OTA2.13 publiée)"
 lang: fr-FR
 geometry: margin=2cm
 ---
@@ -21,19 +21,29 @@ l’opérateur. La
 OTA2.6, installe aussi un correctif signé, créé et envoyé par Graywolf :
 essais avec une [Heltec V3.2 en direct](../tests/2026-12-25/DELTA_APPLICATION_fr.md)
 et une [TTGO en table P2 par un relais](../tests/2026-12-25/DELTA_RELAIS_fr.md).
-Les campagnes pilotées par Graywolf et l’envoi groupé d’une image sont dans les
-versions de développement du 26 décembre.
+Les campagnes pilotées par Graywolf et l’envoi groupé d’une image sont publiés
+depuis l’OTA2.8. La version actuelle est
+l’[OTA2.13](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.13-20261230).
+
+**Limite principale.** Dans les versions publiées, une station ne peut servir
+une image que si le contrôleur et la cible s’entendent aussi directement. Pour
+une cible hors de portée du contrôleur, il faut le transfert relayé, où le
+contrôleur envoie toute l’image. Le service à travers un ou plusieurs relais, les campagnes qui avancent de
+proche en proche, l’envoi de pages compressées par Graywolf et le refus des
+versions plus anciennes sont écrits sur des branches de développement (OTA2.14)
+et [validés par radio sur le banc](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md),
+avec un puis deux relais. Ils ne sont pas publiés.
 
 P2 reste expérimentale. Le mécanisme actuel de mise à jour par radio ne peut
 pas modifier la table de partitions : les sites conservent donc leur table
 installée jusqu’au prochain flash sur place.
 
-## Réalisé au 26 décembre 2026
+## Réalisé au 30 décembre 2026
 
 - **Mises à jour servies par une station.** L’option **Served by** de Graywolf
-  permet à l’opérateur de choisir une station qui sert l’image qu’elle exécute
-  à un voisin direct de la même variante de carte. L’opérateur choisit chaque
-  saut.
+  permet à l’opérateur de choisir une station qui sert à un voisin direct
+  l’image qu’elle exécute ou une image de son dépôt. L’opérateur choisit chaque
+  saut. Le contrôleur doit lui aussi entendre la cible et en être entendu.
 - **Dépôt d’images.** Les cartes de 8 Mo prises en charge utilisent les 4 Mio
   supérieurs de la flash avec la table de partitions actuelle. Elles peuvent
   stocker et servir une image d’un autre modèle de carte sans l’installer. Un
@@ -92,9 +102,12 @@ installée jusqu’au prochain flash sur place.
   stations équipées du
   [firmware du 13 décembre](https://github.com/moricef/LoRa_APRS_iGate/releases/tag/fw-ota2.3-20261213).
 
-Les transferts servis par une station demandent aujourd’hui une liaison radio
-directe entre elle et la cible. Le transfert d’origine, du contrôleur vers la
-cible, accepte toujours un relais. La TTGO de 4 Mo n’a pas de dépôt d’images
+Les transferts servis par une station demandent deux liaisons radio directes
+avec la cible : celle de la station qui sert et celle du contrôleur, qui envoie
+lui-même les commandes signées, l’activation et la confirmation. Dans
+les versions publiées, Graywolf refuse **Served by** si un relais est réglé, et
+une station occupée à relayer refuse de servir. Le transfert d’origine, du contrôleur vers la cible, accepte un relais,
+mais n’utilise pas le dépôt d’images de ce relais. La TTGO de 4 Mo n’a pas de dépôt d’images
 avec la table actuelle. Son lecteur microSD reste une piste à étudier.
 
 ## Premiers résultats de banc des transferts relayés
@@ -111,6 +124,12 @@ Banc, TTGO LoRa32 V2.1 avec SX1278, contrôleur → un relais → cible, même s
 | Image installée localement (page web ou USB) acceptée au démarrage ; les images activées par radio attendent toujours la confirmation par radio | Validé sur la carte relais |
 | Pages compressées : chaque page de 4 Ko compressée séparément, décodée sur la cible avant l’écriture | Échantillon de 64 Ko à travers le relais, SHA-256 décodé vérifié sur la cible ; image complète réduite de 27 % (1 298 854 octets au lieu de 1 778 688) |
 
+Dans les versions publiées, Graywolf n’envoie pas de pages compressées : il
+transmet l’image complète sans compression, ou un correctif. La branche de
+développement les envoie ; les quatre images OTA2.13 sont alors réduites à
+environ 74 % de leur taille. Le dépôt peut aussi les garder compressées et les
+servir ainsi : [validé par radio sur le banc](../tests/2026-12-30/SERVICE_PAR_RELAIS_OTA2.14_fr.md) avec l’OTA2.15.
+
 Cette série d’essais ne couvrait pas l’activation d’une image compressée, les
 transferts relayés sur ESP32-S3 / SX1262, les relais multiples, la portée ni le
 fonctionnement sur un canal APRS chargé.
@@ -119,10 +138,10 @@ fonctionnement sur un canal APRS chargé.
 
 | Couche | Proposition | État |
 |---|---|---|
-| Transport vers une station | Le transfert par pages ci-dessus | Essayé sur le banc |
-| Contenu | Différentiel (detools/bsdiff, puis xz avec un dictionnaire de 8 Ko) pour l’application ; codec et modèle envoyés entiers ; pages compressées en repli pour une image complète | Tailles des différentiels mesurées sur de vrais builds ; jamais exécuté sur une carte |
+| Transport vers une station | Le transfert par pages ci-dessus | Essayé sur le banc et sur un réseau en service |
+| Contenu | Différentiel (detools/bsdiff, puis xz avec un dictionnaire de 8 Ko) pour l’application ; codec et modèle envoyés entiers ; pages compressées en repli pour une image complète | Différentiel installé par radio sur une Heltec V3.2 et une TTGO en table P2 ; codec et modèle séparés non réalisés ; pages compressées décodées par le firmware, envoyées par Graywolf sur la branche de développement seulement |
 | Organisation du firmware | Application, modèle et codec dans des partitions séparées, chacune en deux copies A et B | À convenir |
-| Autorisation | Paquets signés par l’opérateur ; changements de profil demandés uniquement par des distributeurs autorisés | Manifeste signé (Ed25519, deux emplacements de clé par station, clés modifiables localement seulement) validé sur le banc ; le renouvellement des clés par radio et le refus de versions plus anciennes restent à traiter |
+| Autorisation | Paquets signés par l’opérateur ; changements de profil demandés uniquement par des distributeurs autorisés | Manifeste signé (Ed25519, deux emplacements de clé par station) validé sur le banc ; clés remplaçables par radio avec `KEY=` depuis l’OTA2.4 ; refus des versions plus anciennes sur la branche de développement seulement |
 | Plusieurs stations à la fois | Diffusion avec réparation par parité, à côté du transfert acquitté | Essayée sur banc avec deux stations |
 
 ### Tailles de correctifs mesurées
@@ -153,7 +172,7 @@ dépôt d’images. Si un correctif ne tient pas, il faut envoyer l’image comp
 
 ## Deux façons de mener une campagne
 
-**Pilotée.** Disponible entre voisins directs. L’opérateur met à jour un
+**Pilotée.** Disponible si le contrôleur entend aussi directement chaque cible. L’opérateur met à jour un
 premier digipeater, puis lui demande de servir une station qu’il entend bien.
 Dans les versions de développement du 14 décembre, la station qui sert l’image
 revient brièvement au profil normal, à une limite de page, environ une fois par
@@ -174,8 +193,9 @@ Le transfert de l’image, vérification comprise, a pris 26 min 27 s, contre
 121 blocs retransmis. Ces essais ne permettent pas d’isoler le coût des
 rapports.
 
-**Depuis Graywolf.** Disponible dans les versions de développement du
-26 décembre (voir plus haut). Le profil de transfert de chaque station est celui
+**Depuis Graywolf.** Disponible depuis la version `rxt-638f9df8` (voir plus haut).
+L’accord de chaque station est une case de ses réglages OTA dans Graywolf, pas
+un réglage de la station elle-même. Le profil de transfert de chaque station est celui
 de ses réglages.
 
 **Sur un iGate seul (idée, hors du chantier actuel).** Un iGate alimenté par MQTT ou Wi-Fi reçoit un
@@ -226,9 +246,9 @@ d’antenne.
 
 **Deux usages, deux méthodes.** Diffuser une nouvelle version : chaque station
 confirmée devient une source pour ses voisins directs, étape par étape, selon
-les décisions de l’opérateur. B ne peut servir que l’image qu’il exécute, donc
-seulement à des stations de la même variante de carte, et seulement jusqu’à sa
-prochaine mise à jour. Envoyer une image particulière à une station hors de
+les décisions de l’opérateur. B peut servir l’image qu’il exécute ou, sur une carte de 8 Mo, une image de son
+dépôt. Dans les versions publiées, cette diffusion s’arrête aux stations que
+le contrôleur entend directement. Envoyer une image particulière à une station hors de
 portée du contrôleur : le transfert relayé existant.
 
 **Dépôt d’images.** Un relais pourrait aussi conserver une image qu’il
@@ -247,9 +267,10 @@ aussi 8 Mo. Seule la TTGO a 4 Mo.
 **Droits.** Fournir les octets et autoriser une mise à jour restent séparés,
 comme dans « Deux droits distincts » : le contrôleur autorise une cible et une
 image (SHA-256), la station qui sert l’image ne fournit que des données, et
-l’activation sur la cible reste signée par le contrôleur. Quand la cible est
-hors de portée du contrôleur, ces commandes signées passent par le relais,
-comme aujourd’hui. Vérifier le SHA-256 seul n’autorise rien.
+l’activation sur la cible reste signée par le contrôleur. Dans un transfert relayé, ces commandes signées passent par le relais. Pour une
+image servie par une station, ce passage n’existe que sur la branche de
+développement : dans les versions publiées, la cible doit être à portée directe
+du contrôleur. Vérifier le SHA-256 seul n’autorise rien.
 
 **Tailles des différentiels sur les builds OTA2.3 publiés (TTGO, xdelta3 -9).**
 Elles dépassent les « quelques dizaines de Ko » espérées :
@@ -282,26 +303,39 @@ reçu par LoRa une réponse `HELLO` authentifiée. Son SHA-256 correspondait au
 fichier de l’application et à l’image relue par USB. Le contrôle n’a envoyé
 aucun firmware.
 
+## Retour de terrain, 29 et 30 décembre 2026
+
+Jon N7UV a mis à jour par radio trois stations QRP Labs de son réseau en
+OTA2.11 : SOMTNP et WHTANK en direct, puis MINGMT à travers SOMTNP, avec un
+contrôleur Heltec V3.2. Il a aussi stocké une image dans le dépôt de SOMTNP en
+17,9 minutes.
+
+Il voulait ensuite que SOMTNP serve cette image à MINGMT. Son contrôleur n’est
+pas entendu de MINGMT, et la version publiée ne gère pas ce cas. La mise à jour a donc
+utilisé le transfert relayé : le contrôleur a renvoyé toute l’image, sans
+utiliser le dépôt.
+
 ## Travail restant, dans l’ordre proposé
 
-1. Essayer le correctif sur une QRP Labs et en
+1. Publier l’ensemble, dépôt d’images compressées compris.
+   Essayer le service à travers un relais entre des sites qui ne s’entendent pas
+   directement.
+2. Essayer le correctif sur une QRP Labs et en
    conditions réelles. Trancher sur P2 pour les TTGO : c’est la condition pour
    y stocker un correctif, et l’emplacement d’application y est plus petit. Sur
    les cartes de 8 Mo, le correctif va dans le dépôt d’images, sans P2.
-2. Mesurer la réception des rapports et la disponibilité de l’APRS sur d’autres
+3. Mesurer la réception des rapports et la disponibilité de l’APRS sur d’autres
    profils et en conditions réelles.
-3. Essayer l’envoi groupé avec trois ou quatre stations et en conditions
+4. Essayer l’envoi groupé avec trois ou quatre stations et en conditions
    réelles.
-4. Choisir le SF d’une campagne d’après le SNR des tuples RXT.
+5. Choisir le SF d’une campagne d’après le SNR des tuples RXT.
 
 ## Points ouverts
 
 - Tailles définitives des partitions, limite du modèle et interface du module
   codec.
-- Refuser ou non les images plus anciennes que celle en cours. Le
-  renouvellement des clés par radio est disponible avec `KEY=` (voir plus haut).
 - Coût de l’intervalle initial de 60 secondes entre rapports selon les profils
   radio.
 - Seuils de SNR pour choisir SF7, SF9 ou SF10.
-- Essais sur le terrain : d’abord des sites accessibles, jamais un site destiné
+- Prochains essais sur le terrain : d’abord des sites accessibles, jamais un site destiné
   à devenir inaccessible.
